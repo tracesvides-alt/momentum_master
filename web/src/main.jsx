@@ -1,16 +1,18 @@
 import React, {useEffect, useRef, useState} from 'react'
 import {createRoot} from 'react-dom/client'
-import {House,ListOrdered,Activity,Settings2,Moon,Sun,Monitor,Smartphone,ChevronRight,X,Download,Check,Info,LockKeyhole,ChevronDown} from 'lucide-react'
+import {House,ListOrdered,Activity,Star,Settings2,Moon,Sun,Monitor,Smartphone,ChevronRight,X,Download,Check,Info,LockKeyhole,ChevronDown} from 'lucide-react'
+import {MyStocks,Backups} from './MyStocks.jsx'
+import {Collection} from './Collection.jsx'
 import {Hero,Status,IndexList} from './Market.jsx'
 import {HomeRanks,RankScreen,SignalsBar,SignalScreen,StockDetail} from './Lists.jsx'
 import {Market,Connection,useAccess,UpdateNotice,canLogin} from './Access.jsx'
 import '@fontsource-variable/dm-sans'
 import './theme.css'
 
-const nav = [['home','ホーム',House],['rank','ランキング',ListOrdered],['signals','シグナル',Activity]]
+const nav = [['home','ホーム',House],['rank','ランキング',ListOrdered],['signals','シグナル',Activity],['favorites','マイ銘柄',Star]]
 const media = matchMedia('(prefers-color-scheme: dark)')
 const standalone = matchMedia('(display-mode: standalone)')
-const views = {home:'ホーム', rank:'ランキング', signals:'シグナル'}
+const views = {home:'ホーム', rank:'ランキング', signals:'シグナル', favorites:'マイ銘柄'}
 const defaultRoute = {page:'home', period:'1d', side:'top', group:'Buy_Breakout', overlay:null}
 const saved = history.state?.page in views ? {...history.state,overlay:null} : defaultRoute
 history.replaceState(saved,'')
@@ -132,8 +134,9 @@ function App() {
   const close=()=>{if(history.state?.overlay)history.back()}
   const show=ticker=>push({overlay:ticker})
   const pick=id=>page==='signals'?replace({group:id}):push({page:'signals',group:id})
-  const title=overlay==='settings'?'設定':overlay==='indices'?'主要指数・資産':overlay
+  const title=overlay==='settings'?'設定':overlay==='backups'?'バックアップ':overlay==='indices'?'主要指数・資産':overlay
   return <Market.Provider value={access.data}>
+    <Collection key={access.data.live?(access.data.syncedFavorites?'synced':'portable'):'demo'} access={access} online={online} visible={page==='favorites'}>
     <header><div className="frame topbar">
       <button className="brand" onClick={()=>page==='home'?window.scrollTo(0,0):push({page:'home'})}><img src="/icon.svg" alt=""/>Momentum Master</button>
       <div className="head-tools"><button className="demo-badge" onClick={()=>show('settings')} data-live={access.active}>{access.active?<><LockKeyhole size={12}/>本人用</>:<>サンプル{canLogin && <ChevronDown size={12}/>}</>}</button>
@@ -154,6 +157,8 @@ function App() {
       </div>}
       {page==='rank' && <RankScreen period={period} side={side} change={(period,side)=>replace({period,side})} detail={show}/>}
       {page==='signals' && <SignalScreen group={group} choose={pick} detail={show}/>}
+      {page==='favorites' && <MyStocks detail={show} history={()=>show('backups')} openSettings={()=>show('settings')}
+        goRank={()=>push({page:'rank',period:'1d',side:'top'})}/>}
       </React.Fragment>}
     </main>
     <nav aria-label="メインメニュー"><div className="frame navbar">{nav.map(([id,label,Icon])=>
@@ -161,10 +166,11 @@ function App() {
         <span><Icon size={21} strokeWidth={2.1}/></span>{label}
       </button>)}</div></nav>
     {overlay && <Sheet title={title} close={close}>
-      {overlay==='settings'?<Settings mode={mode} setMode={setMode} access={access} close={close}/>:!available?<p className="hint">データを読み込めません。設定から再試行できます。</p>:overlay==='indices'?
+      {overlay==='settings'?<Settings mode={mode} setMode={setMode} access={access} close={close}/>:!available?<p className="hint">データを読み込めません。設定から再試行できます。</p>:overlay==='backups'?<Backups close={close}/>:overlay==='indices'?
         <IndexList index={index} choose={id=>{changeIndex(id);close()}}/>:
         <StockDetail ticker={overlay} period={page==='rank'?period:'1d'} side={page==='rank'?side:'top'}/>}
     </Sheet>}
+    </Collection>
   </Market.Provider>
 }
 

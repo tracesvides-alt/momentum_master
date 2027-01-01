@@ -1,0 +1,56 @@
+.my-head,.my-head h1,.sync-line,.sync-line button,.my-stocks .more,.sync-message,.sync-message button,.star-action,.star-block,.personal-row,.find-stock .match,.add-symbol,.backup-actions,.backup-actions button,.prior-list,.just-added,.confirm-buttons,.my-reason,.remove-stock,.start-list button {display:flex;align-items:center}
+.my-head,.sync-line,.find-stock .match,.prior-list {justify-content:space-between;gap:8px}
+.my-head h1 {margin:0}
+.my-stocks .more {gap:5px}
+.sync-line {font-size:11.5px;color:var(--sub);line-height:1.65;min-height:33px;margin-bottom:12px}
+.sync-line button,.sync-message button,.prior-list button {color:var(--accent);font-weight:650;gap:4px;white-space:nowrap;min-height:34px;padding:2px 5px}
+.sync-message {width:100%;gap:8px;font-size:12px;color:var(--sub);background:var(--well);padding:9px 12px;border-radius:12px;margin:8px 0;line-height:1.6}
+.sync-message span {flex:1}
+.my-stocks button:disabled,.star-block button:disabled,.backups button:disabled,.confirm-buttons button:disabled {cursor:default;opacity:.55}
+.star-block {flex-wrap:wrap;gap:8px;margin:10px 0 15px}
+.star-block small {font-size:11px;color:var(--sub)}
+.star-action,.add-symbol {font-weight:650;font-size:12px;color:var(--accent);padding:8px 12px;background:var(--active);border-radius:12px;gap:5px;min-height:39px;white-space:nowrap}
+.star-action[aria-pressed=true] {color:var(--accent);background:var(--active)}
+.star-action[aria-pressed=false] {background:transparent;border:var(--border)}
+.find-stock .search button {min-width:28px;height:40px}
+.find-stock .matches {margin:8px 0 16px}
+.find-stock .match {padding:10px 13px;min-height:61px}
+.matches .subnote {padding:6px 12px 12px}
+.match+.match,.personal-row+.personal-row,.prior-list+.prior-list {border-top:var(--border)}
+.just-added {font-size:12px;color:var(--accent);gap:5px;margin:9px 3px 0}
+.stock-filters {margin:17px 0 12px}
+.stock-filters button {font-size:12px}
+.stock-filters b {margin-left:2px}
+.stock-filters [aria-pressed=true] b {color:var(--accent)}
+.row-main {flex:1;min-width:0;padding:14px 6px 13px 14px;text-align:left}
+.row-prices {display:grid;grid-template-columns:minmax(0,1fr) auto 15px;align-items:center;gap:8px}
+.remove-stock {justify-content:center;align-self:stretch;width:43px;min-height:44px;color:var(--sub);position:relative}
+.remove-stock:before {content:"";position:absolute;left:0;height:25px;border-left:var(--border)}
+.signal-off {display:block;font-size:11px;margin-top:8px;color:var(--sub)}
+.my-reason {margin-top:8px;gap:8px;line-height:1.5;font-size:11.5px;overflow-wrap:anywhere;color:var(--sub)}
+.my-reason em {font-size:11px;color:var(--t);font-weight:700;white-space:nowrap;border-radius:6px;background:color-mix(in srgb,var(--t) 11%,transparent);padding:3px 8px}
+.start-list {text-align:center;padding:28px 18px 25px;margin:18px 0}
+.start-list>span {display:grid;place-items:center;background:var(--active);color:var(--accent);border-radius:16px;width:54px;height:54px;margin:0 auto 14px}
+.start-list p {max-width:300px;margin:10px auto 14px}
+.start-list button {min-height:44px;margin:auto;gap:6px;color:var(--accent);font-size:13px;font-weight:700}
+.backups>p {margin-top:5px}
+.backup-actions,.confirm-buttons {gap:8px;margin-top:14px}
+.backup-actions button,.confirm-buttons button {flex:1;border-radius:12px;font-size:12.5px;background:var(--well);justify-content:center;gap:4px;min-height:46px;font-weight:650}
+.prior-list {padding:12px 0}
+.prior-list .name b {font-size:13px}
+.prior-list button {font-size:13px;padding:0 10px;height:42px}
+dialog.confirm-list {margin:auto;padding:22px;max-width:min(395px,calc(100% - 34px));border-radius:20px}
+.confirm-list p {margin:12px 0}
+.confirm-buttons button:last-child {background:#006e5c;color:#fff}
+.confirm-buttons button.danger {background:#ac3344}
+.backup-tickers {font-size:13px;background:var(--well);border-radius:12px;padding:13px;max-height:31dvh;overflow:auto;line-height:1.8;overflow-wrap:anywhere}
+@media(min-width:920px) and (max-width:990px) {
+  .topbar .brand {font-size:17px}
+  .topbar .brand img {width:27px;height:27px}
+  nav .navbar {max-width:409px}
+  nav .navbar button {padding-inline:6px}
+}
+@media(hover:hover) {
+  .row-main:is(button):hover,.remove-stock:hover {background:var(--well)}
+  .remove-stock:hover {color:var(--down)}
+}
