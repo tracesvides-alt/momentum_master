@@ -16,9 +16,11 @@ export function ranking(now, before, period, side) {
     before?.trading_date < now.trading_date && before?.schema_version === now.schema_version
     ? before.rankings?.[period]?.[side] : null
   const ranks = new Map((prior ?? []).map((t, i) => [t, i+1]))
+  const comparable=before?.comparable && new Set(before.comparable)
+  const tied=new Set([...(before?.ties?.[period]??[]),...(now.ties?.[period]??[])])
   return (now.rankings[period]?.[side] ?? []).map((ticker, i) => {
     const rank = i+1
-    const old = ranks.get(ticker) ?? null
+    const old = tied.has(ticker) || (comparable && !comparable.has(ticker)) ? null : ranks.get(ticker) ?? null
     return { ticker, rank, old, delta: old == null ? null : old-rank,
       entered: old != null && old > 10 && rank <= 10, change: now.stocks[ticker].returns[period] }
   })

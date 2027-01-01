@@ -1,0 +1,100 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {download,makeReader} from '../server/source.mjs'
+import {latestClose,previous} from '../server/sessions.mjs'
+import {readStocks} from '../server/market.mjs'
+import {groups,periods,ranking} from '../src/market.mjs'
+
+const fields=Object.keys(periods)
+const now=Date.parse('2027-01-01T03:00:00Z')
+const day='2026-12-31'
+const ranks=(price,n=640)=>['Ticker,Price,RVOL,RSI,'+fields.join(','),
+  ...Array.from({length:n},(_,i)=>['T'+i,price,1,'',...fields.map(()=>1)].join(','))].join('\n')
+
+function source({bad=false,skip=false}={}) {
+  const items=['2027-01-01','2026-12-31','2026-12-30'].map((d,i)=>({
+    sha:String(i).repeat(40),commit:{committer:{date:d+'T01:00:05Z'}}
+  }))
+  const calls=[]
+  async function fetcher(url,options) {
+    calls.push(url)
+    assert.equal(options.redirect,'error')
+    if(url.startsWith('https://api.github.com/'))return Response.json(items)
+    const parts=url.split('/')
+    const i=Number(parts[5][0])
+    const name=parts.at(-1)
+    const price=[101,100,99][i]
+    if(name==='last_updated.txt')return new Response(items[i].commit.committer.date.slice(0,10)+' 10:00:00')
+    if(name==='indices_cache.json')return Response.json(Object.fromEntries(['^GSPC','^NDX','^RUT','^DJI','GC=F','BTC-USD'].map(k=>
+      [k,{name:k,price,error:false,returns:Object.fromEntries(fields.map(p=>[p,1]))}])))
+    if(name==='daily_signals_cache.json')return Response.json(!i && bad?{}:Object.fromEntries(Object.keys(groups).map(k=>[k,[]])))
+    if(name==='metadata_cache.json')return Response.json({T1:{name:'Example',industry:'Example',summary:'excluded'}})
+    if(name==='momentum_cache.csv')return skip && i===1?new Response(null,{status:404}):new Response(ranks(price))
+    throw Error('unexpected URL')
+  }
+  return {fetcher,calls}
+}
+
+test('米国の年末年始、祝日、夏時間、短縮取引、カレンダー期限',()=>{
+  assert.equal(latestClose(now),day)
+  assert.equal(latestClose('2027-01-04T20:59Z'),day)
+  assert.equal(latestClose('2027-01-04T21:00Z'),'2027-01-04')
+  assert.equal(previous('2026-12-28'),'2026-12-24')
+  assert.equal(previous('2027-03-29'),'2027-03-25')
+  assert.equal(latestClose('2027-07-06T20:00Z'),'2027-07-06')
+  assert.equal(latestClose('2026-12-24T18:00Z'),'2026-12-24')
+  assert.throws(()=>latestClose('2030-03-01T14:00Z'))
+})
+
+test('同じ世代の銘柄・指標を結合し、同率の順位変動を作らない',async()=>{
+  const {fetcher,calls}=source()
+  const {current,before,company,failed}=await download({fetcher,now})
+  assert.equal(failed,false)
+  assert.equal(current.trading_date,day)
+  assert.equal(before.trading_date,'2026-12-30')
+  assert.equal(current.indices['GC=F'].as_of,null)
+  assert.equal(current.indices['^GSPC'].points.length,3)
+  assert.equal(company.T1.summary,undefined)
+  assert.equal(current.stocks.T1.rsi,null)
+  assert.equal(ranking(current,before,'5d','top')[0].delta,null)
+  assert.ok(calls.every(url=>url.startsWith('https://api.github.com/') ||
+    /\/[a-f0-9]{40}\/data\/(last_updated\.txt|indices_cache\.json|momentum_cache\.csv|daily_signals_cache\.json|metadata_cache\.json)$/.test(url)))
+})
+
+test('件数不足・重複・欠損・非数値の拒否と上位のみの短期間フィルター',()=>{
+  assert.throws(()=>readStocks(ranks(99,635)))
+  assert.throws(()=>readStocks(ranks(99).replace('T1,','T0,')))
+  assert.throws(()=>readStocks(ranks(99).replace('5d','other')))
+  assert.throws(()=>readStocks(ranks('NaN')))
+  const {rankings}=readStocks(ranks(90).replace('T0,90,1,,1,1','T0,90,1,,5,4'))
+  assert.ok(!rankings['5d'].top.includes('T0'))
+  assert.ok(rankings['5d'].bottom.includes('T0'))
+  assert.ok(rankings.YTD.top.includes('T0'))
+})
+
+test('当日が壊れていれば一括で前世代を使い、前日だけが壊れていれば比較を中止する',async()=>{
+  const fallback=await download({...source({bad:true}),now})
+  assert.ok(fallback.failed)
+  assert.equal(fallback.current.trading_date,'2026-12-30')
+  assert.equal(fallback.current.stocks.T1.price,100)
+  const missing=await download({...source({skip:true}),now})
+  assert.equal(missing.before,null)
+  assert.ok(!missing.failed)
+  await assert.rejects(download({now,fetcher:async()=>Response.json([{sha:'other'}])}))
+})
+
+test('連打を集約し、障害時は直近の正常版に遅延・失敗を表示する',async()=>{
+  let ms=now,calls=0
+  const reader=makeReader({clock:()=>ms,load:async()=>{
+    if(++calls>1)throw Error('offline')
+    return {current:{trading_date:day,generated_at:'2027-01-01T10:00:00+09:00'},before:{},failed:false}
+  }})
+  assert.ok((await Promise.all([reader(),reader(),reader()])).every(v=>!v.late && !v.failed))
+  assert.equal(calls,1)
+  ms=Date.parse('2027-01-04T21:30:00Z')
+  const saved=await reader()
+  assert.ok(saved.late && saved.failed)
+  assert.equal(saved.current.trading_date,day)
+  const empty=makeReader({load:async()=>{throw Error('offline')}})
+  await assert.rejects(empty())
+})

@@ -1,0 +1,81 @@
+import {assemble,readDay,readStocks} from './market.mjs'
+import {latestClose} from './sessions.mjs'
+
+const repo='tracesvides-alt/momentum_master'
+const history='https://api.github.com/repos/'+repo+'/commits?sha=main&path=data%2Flast_updated.txt&per_page=8'
+const limits={'last_updated.txt':100,'indices_cache.json':32000,'momentum_cache.csv':1800000,
+  'daily_signals_cache.json':1000000,'metadata_cache.json':2500000}
+
+async function read(url,limit,fetcher,signal) {
+  const response=await fetcher(url,{signal,redirect:'error',cache:'no-store',headers:{'User-Agent':'momentum-master-reader'}})
+  if(!response.ok || Number(response.headers.get('content-length'))>limit)throw Error('Source unavailable')
+  const decoder=new TextDecoder('utf-8',{fatal:true})
+  let text='',size=0
+  for await (const chunk of response.body) {
+    size+=chunk.length
+    if(size>limit)throw Error('Source too large')
+    text+=decoder.decode(chunk,{stream:true})
+  }
+  return text+decoder.decode()
+}
+
+// One commit per run, including metadata, so an update mid-request cannot mix generations.
+export async function download({fetcher=fetch,now=Date.now(),known=null}={}) {
+  const signal=AbortSignal.timeout(11000)
+  const list=JSON.parse(await read(history,160000,fetcher,signal))
+  if(!Array.isArray(list) || !list.length || list.length>8 || list.some(r=>!/^[0-9a-f]{40}$/.test(r.sha)))throw Error('Invalid history')
+  if(known?.current.generation_id===list[0].sha && known.before && !known.failed && !known.missingNames)return known
+  const file=(id,name)=>{
+    if(!Object.hasOwn(limits,name) || !/^[0-9a-f]{40}$/.test(id))throw Error('Invalid source')
+    return read('https://raw.githubusercontent.com/'+repo+'/'+id+'/data/'+name,limits[name],fetcher,signal)
+  }
+  const day=async revision=>{
+    const [stamp,indices]=await Promise.all([file(revision.sha,'last_updated.txt'),file(revision.sha,'indices_cache.json')])
+    return readDay(stamp,JSON.parse(indices),revision,now)
+  }
+  // Isolate incomplete optional history from a valid latest batch.
+  const records=await Promise.all(list.map(r=>day(r).catch(()=>null)))
+  for(let i=0;i<Math.min(list.length,3);i++) {
+    const current=records[i]
+    if(!current)continue
+    const older=records.slice(i+1).filter(v=>v && v.generated_at<current.generated_at)
+    const prior=older.find(v=>v.trading_date===current.previous_trading_date)
+    const id=current.generation_id
+    try {
+      const [csv,signals,metadata,before]=await Promise.all([
+        file(id,'momentum_cache.csv').then(readStocks),file(id,'daily_signals_cache.json').then(JSON.parse),
+        file(id,'metadata_cache.json').then(JSON.parse).catch(()=>null),
+        prior?file(prior.generation_id,'momentum_cache.csv').then(readStocks).catch(()=>null):null
+      ])
+      if(before && Object.keys(csv.stocks).length < 0.9*Object.keys(before.stocks).length)throw Error('Coverage drop')
+      const data=assemble([current,...older],csv,signals,metadata,before)
+      return {...data,failed:i>0,missingNames:!metadata}
+    }catch { /* Try the preceding complete generation, never a mixture. */ }
+  }
+  throw Error('No complete generation')
+}
+
+// A small in-process cache coalesces simultaneous reads. HTTP responses are never cached.
+export function makeReader({load=download,clock=Date.now,initial=null}={}) {
+  let last=initial,until=0,pending=null
+  async function refresh(now) {
+    try {
+      const result=await load({now,known:last})
+      if(last && result.current.generated_at<last.current.generated_at)throw Error('Older data')
+      last=result
+      until=now+(last.failed || !last.before?60000:300000)
+    }catch {
+      if(!last)throw Error('Source unavailable')
+      last={...last,failed:true}
+      until=now+60000
+    }
+  }
+  return async()=>{
+    const now=clock()
+    if(now>=until) {
+      pending??=refresh(now).finally(()=>{pending=null})
+      await pending
+    }
+    return {...last,late:last.current.trading_date<latestClose(now)}
+  }
+}
