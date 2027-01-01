@@ -1,7 +1,9 @@
+import {universe} from './universe.mjs'
 import {parse} from 'csv-parse/sync'
 import {groups,periods} from '../src/market.mjs'
 import {latestClose,previous} from './sessions.mjs'
 
+const etfs=new Set(universe.themes.map(v=>v.ticker))
 const fields=Object.keys(periods)
 const horizons=fields.filter(key=>key!=='YTD')
 const benchmark=['^GSPC','^NDX','^DJI','^RUT']
@@ -27,6 +29,7 @@ export function readStocks(csv) {
     requireValid(/^[A-Z0-9^][A-Z0-9._=-]{0,31}$/.test(t) && !stocks[t] && number(row.Price)>0)
     stocks[t]={price:number(row.Price),rvol:number(row.RVOL),rsi:row.RSI===''?null:number(row.RSI),
       returns:map(fields,key=>number(row[key]))}
+    if(etfs.has(t))stocks[t].flags=(row.Signal??'').slice(0,48).replace(/[^⚡🐂🛒🐻🔥🧊✨💀🤐🚀]/gu,'')
   }
   // Same consistency rule as momentum_views.rank_stocks. Preserve CSV order for ties.
   const rankings=map(fields,key=>{
@@ -112,7 +115,7 @@ export function assemble(days,metricsToday,signalsRaw,metadata,prior) {
   const company=map(Object.keys(stocks),t=>{
     const item=metadata?.[t]
     const string=s=>typeof s==='string'?s.trim().slice(0,100):''
-    return {name:string(item?.name)||t,sector:string(item?.industry)||'業種未登録'}
+    return {name:string(item?.name)||t,sector:etfs.has(t)?'テーマETF':string(item?.industry)||'業種未登録'}
   })
-  return {current:{...day,indices,stocks,rankings,ties,signals,reversal_candidates},company,before}
+  return {current:{...day,universe,indices,stocks,rankings,ties,signals,reversal_candidates},company,before}
 }

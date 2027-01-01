@@ -13,7 +13,7 @@ const nav = [['home','ホーム',House],['rank','ランキング',ListOrdered],[
 const media = matchMedia('(prefers-color-scheme: dark)')
 const standalone = matchMedia('(display-mode: standalone)')
 const views = {home:'ホーム', rank:'ランキング', signals:'シグナル', favorites:'マイ銘柄'}
-const defaultRoute = {page:'home', period:'1d', side:'top', group:'Buy_Breakout', overlay:null}
+const defaultRoute = {page:'home', kind:'stocks', period:'1d', side:'top', group:'Buy_Breakout', overlay:null}
 const saved = history.state?.page in views ? {...history.state,overlay:null} : defaultRoute
 history.replaceState(saved,'')
 history.scrollRestoration='manual'
@@ -88,7 +88,7 @@ function App() {
   const access=useAccess()
   const available=!access.active || access.data.live
   const [route,setRoute]=useState(saved)
-  const {page,overlay,period,side,group}=route
+  const {page,overlay,period,side,group,kind='stocks'}=route
   const [mode,setMode]=useState(readMode)
   const [isDark,dark]=useState(media.matches)
   const [index,changeIndex]=useState('^GSPC')
@@ -153,12 +153,12 @@ function App() {
             <h2>売買シグナル</h2><button className="more" onClick={()=>pick('Buy_Breakout')}>一覧を見る<ChevronRight size={16}/></button>
           </div><SignalsBar choose={pick}/></section>
         </div>
-        <HomeRanks detail={show} go={()=>push({page:'rank',period:'1d',side:'top'})}/>
+        <HomeRanks detail={show} go={()=>push({page:'rank',kind:'stocks',period:'1d',side:'top'})}/>
       </div>}
-      {page==='rank' && <RankScreen period={period} side={side} change={(period,side)=>replace({period,side})} detail={show}/>}
+      {page==='rank' && <RankScreen period={period} side={side} kind={kind} change={replace} detail={show}/>}
       {page==='signals' && <SignalScreen group={group} choose={pick} detail={show}/>}
       {page==='favorites' && <MyStocks detail={show} history={()=>show('backups')} openSettings={()=>show('settings')}
-        goRank={()=>push({page:'rank',period:'1d',side:'top'})}/>}
+        goRank={()=>push({page:'rank',kind:'stocks',period:'1d',side:'top'})}/>}
       </React.Fragment>}
     </main>
     <nav aria-label="メインメニュー"><div className="frame navbar">{nav.map(([id,label,Icon])=>
@@ -168,7 +168,7 @@ function App() {
     {overlay && <Sheet title={title} close={close}>
       {overlay==='settings'?<Settings mode={mode} setMode={setMode} access={access} close={close}/>:!available?<p className="hint">データを読み込めません。設定から再試行できます。</p>:overlay==='backups'?<Backups close={close}/>:overlay==='indices'?
         <IndexList index={index} choose={id=>{changeIndex(id);close()}}/>:
-        <StockDetail ticker={overlay} period={page==='rank'?period:'1d'} side={page==='rank'?side:'top'}/>}
+        <StockDetail ticker={overlay} period={page==='rank'?period:'1d'} kind={page==='rank'?kind:'stocks'} side={page==='rank' && kind!=='sectors'?side:'top'}/>}
     </Sheet>}
     </Collection>
   </Market.Provider>

@@ -31,6 +31,16 @@ const universe = [
 ]
 
 export const company = Object.fromEntries(universe.map(([symbol, name, sector]) => [symbol, {name, sector}]))
+const demoSectors = [...new Set(universe.map(row=>row[2]))].map(name=>({
+  name,tickers:universe.filter(row=>row[2]===name).map(row=>row[0])
+}))
+const demoThemes = ['光通信','宇宙開発','産業ロボット','次世代電力','半導体装置','医療機器','情報セキュリティ',
+  'クラウド','ストレージ','蓄電池','データセンター','先端素材','自動運転','バイオ','フィンテック',
+  '小売','インフラ','リサイクル','旅行','水資源','次世代燃料','輸送'].map((name,i)=>{
+  const ticker='F'+String(i+1).padStart(2,'0')+'Q'
+  company[ticker]={name:name+' ETF（サンプル）',sector:'テーマETF'}
+  return {ticker,name}
+})
 const benchmarks = [
   ['^GSPC','S&P 500',6284.15,1.28],
   ['^NDX','NASDAQ 100',22376.82,1.86],
@@ -61,6 +71,14 @@ function fixture(prior) {
       returns:Object.fromEntries(keys.map((k,j) => [k,Math.round(values[j]*100)/100])),
       rvol:Math.round((1+((i*7+13)%29)*.1)*10)/10, rsi:Math.max(18,72-i*2+((i*7)%9)) }
   }
+  for(const [i,{ticker}] of demoThemes.entries()) {
+    const returns=Object.fromEntries(keys.map((p,k)=>{
+      // Keep the sample ETF daily changes below the original top twelve stocks.
+      const v=(10.5-i)*.105+Math.sin(i*4.1+k+(prior?1:0))*.66
+      return [p,Math.round(v*(1+2*k)*100)/100]
+    }))
+    stocks[ticker]={price:56.18+i,returns,rvol:1.07,rsi:55-i,flags:i%4===1?'🤐':''}
+  }
   const rankings = {}
   const horizons = keys.filter(k => k !== 'YTD')
   for (const p of keys) {
@@ -76,7 +94,7 @@ function fixture(prior) {
 const makeSignals = (ids,reason) => ids.map((i,j) => ({Ticker:universe[i][0], Reason:reason, BullScore:122-j*2.5}))
 export const before = fixture(true)
 export const current = {
-  ...fixture(false), indices,
+  ...fixture(false), indices, universe:{themes:demoThemes,sectors:demoSectors},
   signals:{
     Buy_Breakout: makeSignals([0,1,3,4,6,8,9,11], '出来高を伴って直近の高値を更新'),
     Buy_Reversal: makeSignals([2,5,7,10,12,13,14,15,11,8,6,9], '直近安値から反発し、短期の勢いが改善'),
