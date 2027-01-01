@@ -114,3 +114,14 @@ function earlier(snapshot,factor) {
 }
 const samplePrior=earlier(current,.8),sampleOlder=earlier(samplePrior,.9)
 current.persistence=persistentLeaders(current,samplePrior,sampleOlder,['2026-12-29','2026-12-30','2026-12-31'])
+
+// Synthetic Stage 2 inputs for the offline sample only.
+const sampleAnnual=Object.entries(current.stocks).sort((a,b)=>a[1].returns['1y']-b[1].returns['1y'])
+const sampleStage2Rows=Object.fromEntries(sampleAnnual.map(([ticker,s],i)=>{
+  const sma200=s.price*.9,previous=s.price*.89
+  return [ticker,{status:'ready',asOf:current.trading_date,bars:252,sma50:s.price*.97,sma150:s.price*.94,
+    sma200,sma200_20d_ago:previous,sma200_slope_pct:(sma200/previous-1)*100,
+    high52:s.price*1.25,low52:s.price*.7,return_1y:s.returns['1y'],rs_rating:(i+1)/sampleAnnual.length*99}]
+}))
+current.stage2={date:current.trading_date,universeCount:sampleAnnual.length,rsCount:sampleAnnual.length,rows:sampleStage2Rows}
+current.stage2Status='ready'

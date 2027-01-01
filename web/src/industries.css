@@ -88,3 +88,8 @@
 .persistence-row {width:100%;text-align:left}
 .persistence-row .name {flex:1}
 .persistence-row .chev {flex-shrink:0}
+.stage2-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.stage2-grid>div {padding:10px;background:var(--well);border-radius:10px}
+.stage2-grid small,.stage2-grid b {display:block}
+.stage2-grid small {font-size:11px;color:var(--sub)}
+.stage2-grid b {font-size:14px;margin-top:3px}
