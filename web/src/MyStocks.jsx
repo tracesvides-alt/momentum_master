@@ -4,6 +4,7 @@ import {useMarket} from './Access.jsx'
 import {useCollection,SyncNotice} from './Collection.jsx'
 import {backup,isTicker,limit,personalRows,readBackup,retained,suggestions} from './favorites.mjs'
 import {groups,percent,tone,usd} from './market.mjs'
+import {PrivateRow,useAnalysis} from './PrivateAnalysis.jsx'
 import './favorites.css'
 
 function dateTime(time,seconds=false) {
@@ -55,7 +56,7 @@ function SearchStocks() {
     {key && <div className="panel matches">{[...found,...(unknown?[key]:[])].map(t=>{
       const item=market.company[t],has=value?.items.includes(t)
       return <div className="match" key={t}><span className="name"><b>{t}</b>
-        <small>{item?.name || '日次データ未収録・価格やシグナルは表示できません'}</small></span>
+        <small>{item?.name || '日次データ未収録・登録できます'}</small></span>
         <button disabled={disabled || has} className="add-symbol" onClick={()=>save(t)} aria-label={t+(has?' 登録済み':' を追加')}>
           {has?<><Check size={14}/>登録済み</>:<><Plus size={15}/>{item?'追加':'未収録で追加'}</>}</button></div>
     })}
@@ -71,11 +72,11 @@ function StockRow({row,detail}) {
   const Tag=stock?'button':'div'
   return <div className="personal-row">
     <Tag className="row-main" {...(stock?{onClick:()=>detail(ticker)}:{})}>
-      <span className="row-prices">
+      {!stock?<PrivateRow ticker={ticker} data={row.analysis}/>:<span className="row-prices">
         <span className="name"><b>{ticker}</b><small>{stock?name:'日次データに未収録'}</small></span>
         {stock && <span className="quote"><strong className={tone(stock.returns['1d'])}>{percent(stock.returns['1d'])}</strong><small>${usd(stock.price)}</small></span>}
         {stock && <ChevronRight className="chev" size={15}/>}
-      </span>
+      </span>}
       {stock && !signals.length && <span className="signal-off">シグナルなし</span>}
       {signals.map(({group,reason})=><span key={group} className={'my-reason '+groups[group][2]}><em>{groups[group][0]}</em>{reason}</span>)}
     </Tag>
@@ -87,7 +88,12 @@ export function MyStocks({detail,history,goRank,openSettings}) {
   const market=useMarket(),ctx=useCollection()
   const {value,sync,live,busy,time,refresh,online}=ctx
   const [filter,choose]=useState('all')
-  const rows=personalRows(value?.items??[],market)
+  const analysis=useAnalysis(ctx,market.current)
+  const rows=personalRows(value?.items??[],market).map(row=>{
+    if(row.stock)return row
+    const result=analysis(row.ticker)
+    return {...row,analysis:result,signals:result.signals??[]}
+  })
   const matches=rows.filter(row=>row.signals.length)
   const missing=rows.filter(row=>!row.stock)
   const visible=filter==='all'?rows:filter==='signals'?matches:missing
@@ -109,7 +115,7 @@ export function MyStocks({detail,history,goRank,openSettings}) {
         {visible.map(row=><StockRow key={row.ticker} row={row} detail={detail}/>)}
         {!visible.length && <div className="empty">{filter==='missing'?'未収録の銘柄はありません。':'該当するシグナルはありません。'}</div>}
       </div>
-      <p className="subnote">登録順に表示しています。騰落率は1日、シグナルは上記の集計分です。未収録の銘柄は判定に含めません。</p>
+      <p className="subnote">登録順・騰落率は前日比です。未収録は日次ランキングの対象外です。個別分析の結果はマイ銘柄内だけに表示します。</p>
     </>}
     {value && rows.length===0 && <div className="panel start-list">
       <span><Star size={27}/></span>
