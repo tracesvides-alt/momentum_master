@@ -140,7 +140,6 @@ export function Sectors({period,query,detail}) {
   const render=item=><Sector key={item.name} item={item} company={company} period={period} detail={detail}
     scale={scale} open={opened.has(item.name)} toggle={()=>toggle(item.name)}/>
   return <>
-    {!query && <RelativeStrength data={current.sectorStrength}/>}
     {!!rows.length && !query && <Breadth rows={rows} period={period}/>}
     {!!query && <div className="list-summary"><b>検索結果 {visible.length}業種</b><span>全{rows.length}業種中の順位</span></div>}
     <div className="panel sector-table">
@@ -153,5 +152,6 @@ export function Sectors({period,query,detail}) {
       </>}
     </div>
     <p className="subnote">各業種の騰落率は、集計できた構成銘柄の単純平均です。複数の業種に含まれる銘柄があります。</p>
+    {!query && <RelativeStrength data={current.sectorStrength}/>}
   </>
 }
