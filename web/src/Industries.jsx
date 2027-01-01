@@ -94,6 +94,34 @@ function Sector({item,company,scale,detail,open,toggle,period}) {
   </div>
 }
 
+function RelativeStrength({data}) {
+  const [all,expand]=useState(false)
+  const [order,sort]=useState('change')
+  if(!data)return <div className="strength-panel"><h3>セクター相対強度</h3>
+    <p className="hint">連続する3営業日のデータを確認できないため、前日比較はできません。</p></div>
+  const valid=data.rows.filter(r=>Number.isFinite(r.delta))
+    .sort((a,b)=>b[order]-a[order] || a.name.localeCompare(b.name,'ja'))
+  const missing=data.rows.length-valid.length
+  return <section className="strength-panel">
+    <h3>セクター相対強度</h3>
+    <p className="subnote">5取引日の業種平均 − S&P 500指数。前営業日と共通の構成銘柄で比較します。</p>
+    <p className="subnote">{data.previousDate} → {data.date}（米国） · 比較不可 {missing}業種</p>
+    <div className="segments strength-sort" role="group" aria-label="相対強度の並び順">
+      {[['change','現在の強さ'],['delta','改善幅']].map(([id,label])=>
+        <button key={id} aria-pressed={order===id} onClick={()=>sort(id)}>{label}</button>)}
+    </div>
+    <div className="panel strength-list">
+      {valid.slice(0,all?valid.length:5).map(r=><div key={r.name} className="strength-row">
+        <span className="name"><b>{r.name}</b><small>共通 {r.count}銘柄</small></span>
+        <span className="quote"><strong className={tone(r.change)}>{percent(r.change)}</strong>
+          <small className={tone(r.delta)}>前日差 {r.delta>0?'+':''}{r.delta.toFixed(2)}pt</small></span>
+      </div>)}
+      {!valid.length && <p className="hint">共通銘柄が2件以上ある業種がありません。</p>}
+      {valid.length>5 && <Expand expanded={all} onClick={()=>expand(!all)}>全{valid.length}業種を表示</Expand>}
+    </div>
+  </section>
+}
+
 export function Sectors({period,query,detail}) {
   const {current,company}=useMarket()
   const [all,expand]=useState(false)
@@ -112,6 +140,7 @@ export function Sectors({period,query,detail}) {
   const render=item=><Sector key={item.name} item={item} company={company} period={period} detail={detail}
     scale={scale} open={opened.has(item.name)} toggle={()=>toggle(item.name)}/>
   return <>
+    {!query && <RelativeStrength data={current.sectorStrength}/>}
     {!!rows.length && !query && <Breadth rows={rows} period={period}/>}
     {!!query && <div className="list-summary"><b>検索結果 {visible.length}業種</b><span>全{rows.length}業種中の順位</span></div>}
     <div className="panel sector-table">
