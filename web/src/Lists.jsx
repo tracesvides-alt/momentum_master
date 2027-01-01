@@ -1,5 +1,6 @@
 import React, {useState} from 'react'
 import {ArrowUp, ArrowDown, ChevronRight, ChartNoAxesColumn, TrendingDown, CornerRightUp, Zap, Search, X} from 'lucide-react'
+import {StarControl} from './MyStocks.jsx'
 import {useMarket} from './Access.jsx'
 import {groups,periods,ranking,signalList,usd,percent,tone,shortDate} from './market.mjs'
 
@@ -110,6 +111,7 @@ export function StockDetail({ticker:t,period,side}) {
   const events=Object.entries(current.signals).flatMap(([key,items])=>items.filter(v=>v.Ticker===t).map(v=>({...v,key})))
   return <>
     <p className="info-line">{company[t].name}　/　{company[t].sector}</p>
+    <StarControl ticker={t}/>
     <div className="detail-price">${usd(stock.price)}<span className={tone(stock.returns['1d'])}>{percent(stock.returns['1d'])} <small>前日比</small></span></div>
     {item && <div className="comparison">
       <div><small>{periods[period]}・{side==='top'?'上位':'下位'}順位</small><b>{item.old ? item.old+'位 → ':''}{item.rank}位</b></div>

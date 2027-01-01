@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@fontsource-variable/dm-sans": "6.0.2",
+    "@vercel/blob": "3.0.1",
     "csv-parse": "7.0.3",
     "jose": "6.3.1",
     "lucide-react": "1.98.0",

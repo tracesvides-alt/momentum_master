@@ -106,7 +106,7 @@ export function useAccess() {
       window.removeEventListener('pageshow',visible)
     }
   },[active,expires,refresh,reset])
-  return {data:data??demo,busy,error,active,refresh}
+  return {data:data??demo,busy,error,active,refresh,reset}
 }
 
 export function Connection({access,close}) {

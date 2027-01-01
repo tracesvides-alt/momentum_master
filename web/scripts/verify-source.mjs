@@ -1,10 +1,17 @@
 import {writeFile} from 'node:fs/promises'
+import {canSync} from '../server/sync.mjs'
 import {download} from '../server/source.mjs'
 
 // This file is imported only by the Node function, after Vite has emitted dist/.
 // Preview builds have no production credentials and must not contact the source.
 await writeFile('server/initial.mjs','export default null\n')
+if (process.env.VERCEL_ENV==='preview') {
+  if (['BLOB_READ_WRITE_TOKEN','BLOB_STORE_ID','MM_FAVORITES_KEY','MM_SESSION_SECRET','MM_DEVICE_CODE'].some(k=>process.env[k]))
+    throw Error('Production configuration must not be present in Preview')
+  console.log('Verified isolated preview')
+}
 if (process.env.VERCEL_ENV==='production') {
+  if(!canSync(process.env))throw Error('Production favorites configuration missing')
   if (!['MM_SESSION_SECRET','MM_DEVICE_CODE'].every(k=>/^[A-Za-z0-9_-]{43}$/.test(process.env[k]||'')) ||
       process.env.MM_SESSION_SECRET===process.env.MM_DEVICE_CODE) throw Error('Missing access configuration')
   let result
