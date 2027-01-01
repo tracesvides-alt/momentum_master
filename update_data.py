@@ -91,6 +91,24 @@ def fetch_metadata_batch(tickers):
     print("") # 改行
     return metadata
 
+def record_market_session(sessions):
+    """Expose a market date even when mobile validation or writing fails."""
+    target = os.getenv("GITHUB_OUTPUT")
+    if not target:
+        return
+    try:
+        from collections import Counter
+        latest = [sessions[k][-1].date() for k in ("^GSPC", "^DJI", "^NDX", "^RUT")
+                  if k in sessions and len(sessions[k]) >= 2]
+        day, n = Counter(latest).most_common(1)[0]
+        if day.weekday() >= 5 or n < 2 or n * 2 <= len(latest):
+            raise ValueError("No reliable US session")
+        with open(target, "a", encoding="utf-8") as stream:
+            print(f"market_session={day.isoformat()}", file=stream)
+    except Exception:
+        print("::warning::Missing trading date. Skipping notifications.")
+
+
 def export_mobile_snapshot(csv_path, history, candidates, signals, indices, sessions):
     """Keep mobile output failures isolated from legacy updates and notifications."""
     try:
@@ -376,6 +394,7 @@ def main():
             f.write(datetime.now(JST).strftime("%Y-%m-%d %H:%M:%S"))
         print(f"Saved {txt_path}")
 
+        record_market_session(index_sessions)
         export_mobile_snapshot(csv_path, history_dict, candidates, daily_signals_clean,
                                indices_data, index_sessions)
             
