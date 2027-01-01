@@ -20,6 +20,7 @@ self.addEventListener('install', event => event.waitUntil((async () => {
     return [path, response]
   }))
   await Promise.all(results.map(([path, response]) => cache.put(path, response)))
+  await self.skipWaiting()
 })()))
 self.addEventListener('activate', event => event.waitUntil((async () => {
   for (const key of await caches.keys()) if (key.startsWith('mm-ui-') && key !== name) await caches.delete(key)

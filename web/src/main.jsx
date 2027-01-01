@@ -1,9 +1,9 @@
 import React, {useEffect, useRef, useState} from 'react'
 import {createRoot} from 'react-dom/client'
-import {House,ListOrdered,Activity,Settings2,Moon,Sun,Monitor,Smartphone,ChevronRight,X,WifiOff,Download,Check,Info} from 'lucide-react'
+import {House,ListOrdered,Activity,Settings2,Moon,Sun,Monitor,Smartphone,ChevronRight,X,Download,Check,Info,LockKeyhole,ChevronDown} from 'lucide-react'
 import {Hero,Status,IndexList} from './Market.jsx'
 import {HomeRanks,RankScreen,SignalsBar,SignalScreen,StockDetail} from './Lists.jsx'
-import {current} from './demo.mjs'
+import {Market,Connection,useAccess,UpdateNotice,canLogin} from './Access.jsx'
 import '@fontsource-variable/dm-sans'
 import './theme.css'
 
@@ -43,7 +43,8 @@ function Sheet({title,close,children}) {
   </dialog>
 }
 
-function Settings({mode,setMode}) {
+function Settings({mode,setMode,access,close}) {
+  const {current,live,before}=access.data
   const [canInstall,update]=useState(!!pendingPrompt)
   const [installed,done]=useState(standalone.matches)
   useEffect(()=>{
@@ -60,6 +61,7 @@ function Settings({mode,setMode}) {
     try { await p.prompt(); if ((await p.userChoice).outcome==='accepted') done(true) } catch {}
   }
   return <>
+    <Connection access={access} close={close}/>
     <h3>表示テーマ</h3>
     <div className="modes">{[['auto','端末に合わせる',Monitor],['light','ライト',Sun],['dark','ダーク',Moon]].map(([id,label,Icon])=>
       <button key={id} aria-pressed={mode===id} onClick={()=>setMode(id)}><Icon size={20}/>{label}</button>)}</div>
@@ -68,14 +70,21 @@ function Settings({mode,setMode}) {
       {canInstall && <button className="install" onClick={install}><Download size={17}/>ホーム画面に追加</button>}
       <p className="hint">Android の Chrome で右上のメニューを開き、「ホーム画面に追加」から「インストール」を選びます。iPhone は Safari の共有メニューから追加できます。</p>
     </>}
-    <div className="demo-info"><h3 className="with-icon"><Info size={17}/>サンプルデータで試用中</h3>
+    {live?<div className="demo-info">
+      <h3 className="with-icon"><Info size={17}/>日次データについて</h3>
+      <p>米国株の基準日は日次の集計日時と取引カレンダーから推定しています。ビットコインと金は日本時間の集計日で表示します。</p>
+      <p>米国株　{before?before.trading_date+' → ':''}{current.trading_date}（推定）<br/>更新日時　{current.generated_at.slice(0,16).replace('T',' ')}（日本時間）</p>
+      {access.data.missingNames && <p>社名データを取得できないため、ティッカーのみ表示しています。</p>}
+    </div>:!access.active && <div className="demo-info"><h3 className="with-icon"><Info size={17}/>サンプルデータで試用中</h3>
       <p>銘柄・価格・順位・シグナルは動作確認用の架空のデータです。実際の株価や投資判断には利用できません。</p>
       <p>比較日　{current.previous_trading_date} → {current.trading_date}<br/>更新日時　{current.generated_at.slice(0,16).replace('T',' ')}（日本時間）</p>
-    </div>
+    </div>}
   </>
 }
 
 function App() {
+  const access=useAccess()
+  const available=!access.active || access.data.live
   const [route,setRoute]=useState(saved)
   const {page,overlay,period,side,group}=route
   const [mode,setMode]=useState(readMode)
@@ -120,22 +129,23 @@ function App() {
     setRoute(next)
     history.replaceState(next,'')
   }
-  const close=()=>history.back()
+  const close=()=>{if(history.state?.overlay)history.back()}
   const show=ticker=>push({overlay:ticker})
   const pick=id=>page==='signals'?replace({group:id}):push({page:'signals',group:id})
   const title=overlay==='settings'?'設定':overlay==='indices'?'主要指数・資産':overlay
-  return <>
+  return <Market.Provider value={access.data}>
     <header><div className="frame topbar">
       <button className="brand" onClick={()=>page==='home'?window.scrollTo(0,0):push({page:'home'})}><img src="/icon.svg" alt=""/>Momentum Master</button>
-      <div className="head-tools"><button className="demo-badge" onClick={()=>show('settings')}>サンプル</button>
+      <div className="head-tools"><button className="demo-badge" onClick={()=>show('settings')} data-live={access.active}>{access.active?<><LockKeyhole size={12}/>本人用</>:<>サンプル{canLogin && <ChevronDown size={12}/>}</>}</button>
         <button className="icon-btn" aria-label="設定" onClick={()=>show('settings')}><Settings2 size={21}/></button></div>
     </div></header>
     <main className={'frame '+(page!=='home'?'narrow':'')}>
-      {!online && <div role="status" className="offline"><WifiOff size={15}/>オフラインです。保存済みのサンプルを表示しています。</div>}
+      <UpdateNotice access={access} online={online} show={()=>show('settings')}/>
+      {available && <React.Fragment key={access.data.live?'personal':'demo'}>
       <Status online={online}/>
       {page==='home' && <div className="home">
         <div><h1 className="sr">米国市場の概要</h1>
-          <Hero key={index} index={index} open={()=>show('indices')}/>
+          <Hero key={index+access.data.current.generated_at} index={index} open={()=>show('indices')}/>
           <section><div className="section-title">
             <h2>売買シグナル</h2><button className="more" onClick={()=>pick('Buy_Breakout')}>一覧を見る<ChevronRight size={16}/></button>
           </div><SignalsBar choose={pick}/></section>
@@ -144,20 +154,30 @@ function App() {
       </div>}
       {page==='rank' && <RankScreen period={period} side={side} change={(period,side)=>replace({period,side})} detail={show}/>}
       {page==='signals' && <SignalScreen group={group} choose={pick} detail={show}/>}
+      </React.Fragment>}
     </main>
     <nav aria-label="メインメニュー"><div className="frame navbar">{nav.map(([id,label,Icon])=>
       <button key={id} aria-current={page===id?'page':undefined} onClick={()=>page===id?window.scrollTo(0,0):push({page:id})}>
         <span><Icon size={21} strokeWidth={2.1}/></span>{label}
       </button>)}</div></nav>
     {overlay && <Sheet title={title} close={close}>
-      {overlay==='settings'?<Settings mode={mode} setMode={setMode}/>:overlay==='indices'?
+      {overlay==='settings'?<Settings mode={mode} setMode={setMode} access={access} close={close}/>:!available?<p className="hint">データを読み込めません。設定から再試行できます。</p>:overlay==='indices'?
         <IndexList index={index} choose={id=>{changeIndex(id);close()}}/>:
         <StockDetail ticker={overlay} period={page==='rank'?period:'1d'} side={page==='rank'?side:'top'}/>}
     </Sheet>}
-  </>
+  </Market.Provider>
 }
 
 createRoot(document.getElementById('root')).render(<App/>)
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
-  navigator.serviceWorker.register('/sw.js').catch(()=>console.warn('Offline shell unavailable'))
+  const controlled=!!navigator.serviceWorker.controller
+  let reloading=false
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{
+    if(controlled && !reloading){reloading=true;location.reload()}
+  })
+  navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'}).then(registration=>{
+    document.addEventListener('visibilitychange',()=>{
+      if(!document.hidden && navigator.onLine)registration.update().catch(()=>{})
+    })
+  }).catch(()=>console.warn('Offline shell unavailable'))
 }

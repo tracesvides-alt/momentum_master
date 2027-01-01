@@ -1,6 +1,6 @@
 import React, {useState} from 'react'
 import {ArrowUp, ArrowDown, ChevronRight, ChartNoAxesColumn, TrendingDown, CornerRightUp, Zap, Search, X} from 'lucide-react'
-import {current,before,company} from './demo.mjs'
+import {useMarket} from './Access.jsx'
 import {groups,periods,ranking,signalList,usd,percent,tone,shortDate} from './market.mjs'
 
 const symbols = {Buy_Breakout:Zap, Buy_Reversal:CornerRightUp, Buy_Reentry:ChartNoAxesColumn, Sell:TrendingDown}
@@ -10,6 +10,7 @@ function Empty({children}) {
 }
 
 export function SignalsBar({group,choose}) {
+  const {current}=useMarket()
   return <div className="tiles">{Object.entries(groups).map(([key,[title,,color]])=>{
     const Icon = symbols[key]
     return <button key={key} onClick={()=>choose(key)} className={'tile '+color} aria-pressed={group===key}>
@@ -19,6 +20,7 @@ export function SignalsBar({group,choose}) {
 }
 
 export function SignalScreen({group,choose,detail}) {
+  const {current}=useMarket()
   const [only,filter] = useState(false)
   const [name,desc,color] = groups[group]
   const selected = signalList(current,group,only)
@@ -50,6 +52,7 @@ function Change({item}) {
 }
 
 function StockRows({rows,detail,side}) {
+  const {current,company}=useMarket()
   return <div className="panel ranks">
     <div className="rank-label line"><span>順位</span><span>銘柄</span><span>前日差</span><span>騰落率</span><span/></div>
     {rows.map(r=>{
@@ -69,6 +72,7 @@ function StockRows({rows,detail,side}) {
 }
 
 export function HomeRanks({go,detail}) {
+  const {current,before}=useMarket()
   return <section className="home-ranks">
     <div className="section-title"><h2>上昇ランキング<span className="tag">1日</span></h2>
       <button className="more" onClick={go}>すべて見る<ChevronRight size={16}/></button></div>
@@ -77,6 +81,7 @@ export function HomeRanks({go,detail}) {
 }
 
 export function RankScreen({period,side,change,detail}) {
+  const {current,before,company}=useMarket()
   const [query,search] = useState('')
   const rows=ranking(current,before,period,side)
   const key=query.trim().toUpperCase()
@@ -89,14 +94,16 @@ export function RankScreen({period,side,change,detail}) {
       <button key={id} aria-pressed={id===period} onClick={()=>change(id,side)}>{label}</button>)}</div>
     <div className="search"><Search size={17}/><input type="search" enterKeyHint="search" placeholder="ティッカー・社名で検索" aria-label="銘柄を検索" value={query} onChange={e=>search(e.target.value)}/>
       {query && <button aria-label="検索をクリア" onClick={()=>search('')}><X size={16}/></button>}</div>
-    <div className="list-summary"><b>{periods[period]}の{side==='top'?'上位':'下位'} {visible.length}件</b><span>前日差は{shortDate(before.trading_date)}比</span></div>
+    <div className="list-summary"><b>{periods[period]}の{side==='top'?'上位':'下位'} {visible.length}件</b><span>{before?'前日差は'+shortDate(before.trading_date)+'比':'前営業日の比較なし'}</span></div>
     <StockRows rows={visible} side={side} detail={detail}/>
-    <p className="subnote">「新規」は前営業日の11位以下から10位以内に入った銘柄です。前営業日の順位がない場合は比較不可と表示します。</p>
+    <p className="subnote">「新規」は前営業日の11位以下から10位以内に入った銘柄です。前日の順位や価格を確認できない場合、同率で順序が定まらない場合は比較不可と表示します。</p>
   </section>
 }
 
 export function StockDetail({ticker:t,period,side}) {
+  const {current,before,company}=useMarket()
   const stock=current.stocks[t]
+  if(!stock)return <Empty>この集計に該当する銘柄はありません。</Empty>
   const item=ranking(current,before,period,side).find(r=>r.ticker===t)
   const values=Object.values(stock.returns)
   const max=Math.max(1,...values.map(Math.abs))
@@ -115,7 +122,7 @@ export function StockDetail({ticker:t,period,side}) {
       return <div key={p}><span>{label}</span><div className="track"><i className={tone(value)} style={{width:Math.abs(value)/max*50+'%',left:(value<0?50+value/max*50:50)+'%'}}/></div>
         <strong className={tone(value)}>{percent(value)}</strong></div>
     })}</div>
-    <div className="facts"><span>RSI <b>{stock.rsi ?? '―'}</b></span><span>相対出来高 <b>{stock.rvol.toFixed(1)}倍</b></span></div>
+    <div className="facts"><span>RSI <b>{stock.rsi?.toFixed(1) ?? '―'}</b></span><span>相対出来高 <b>{stock.rvol.toFixed(1)}倍</b></span></div>
     <h3>売買シグナル</h3>
     {events.length ? events.map(e=><div key={e.key} className={'reason '+groups[e.key][2]}><b>{groups[e.key][0]}</b>{e.Reason}</div>):<p className="hint">この日のシグナルはありません。</p>}
   </>
