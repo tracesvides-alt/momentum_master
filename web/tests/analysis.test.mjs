@@ -27,6 +27,9 @@ test('1日・54日・55日・200日。欠損をゼロやシグナルなしにし
   const result=await analyze(series(55))
   assert.equal(result.status,'ready')
   assert.equal(result.ma200,null)
+  assert.equal(result.returns['5d'],(106/102-1)*100)
+  assert.equal(result.returns['1y'],null)
+  assert.ok(Number.isFinite(result.rsi) && Number.isFinite(result.rvol))
   assert.equal((await analyze(series(200))).ma200,103.5)
   const bad=series(60)
   bad.indicators.quote[0].close[0]=null
@@ -59,7 +62,7 @@ function mock(items){
       seen.push(t)
       if(t==='FAILED')throw Error('provider')
       if(t==='CONCURRENT')version++
-      return {status:'ready',price:8}
+      return {status:'ready',price:8,returns:{'1d':1},previousChange:0}
     }})
   return {run,seen,writes:()=>writes,advance:()=>{now+=300001}}
 }
@@ -113,4 +116,14 @@ test('本人認証と定期実行の分離。定期実行は銘柄情報を返�
   assert.equal((await request('GET',auth)).statusCode,404)
   assert.ok(JSON.parse((await request('PUT',{cookie})).body).disabled)
   assert.deepEqual(calls,[false,true])
+})
+
+import {referenceRank} from '../src/market.mjs'
+test('参考順位は同率と前営業日不足を区別する',()=>{
+  const current={previous_trading_date:'2026-12-30',stocks:{A:{returns:{'1d':3}},B:{returns:{'1d':1}}}}
+  const before={trading_date:'2026-12-30',changes:{A:2,B:1}}
+  assert.deepEqual(referenceRank({returns:{'1d':2},previousChange:3},current,before),{rank:2,old:1,delta:-1})
+  assert.deepEqual(referenceRank({returns:{'1d':2}},current,null),{rank:2,old:null,delta:null})
+  assert.equal(referenceRank({returns:{'1d':3}},current,before),null)
+  assert.equal(referenceRank({returns:{'1d':null}},current,before),null)
 })

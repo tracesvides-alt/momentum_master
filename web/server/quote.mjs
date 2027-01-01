@@ -7,7 +7,7 @@ export async function quote(ticker,date,fetcher=fetch){
   if(!isTicker(ticker))throw Error('Invalid ticker')
   const end=Date.parse(date)/1000+86400
   const url='https://query1.finance.yahoo.com/v8/finance/chart/'+ticker+
-    '?interval=1d&period1='+(end-365*86400)+'&period2='+end+'&includeAdjustedClose=true'
+    '?interval=1d&period1='+(end-400*86400)+'&period2='+end+'&includeAdjustedClose=true'
   const response=await fetcher(url,{redirect:'error',cache:'no-store',signal:AbortSignal.timeout(4500)})
   if(!response.ok && response.status!==404)throw Error('Provider unavailable')
   let size=0,text=''
@@ -22,7 +22,7 @@ export async function quote(ticker,date,fetcher=fetch){
   const {meta,timestamp,indicators}=chart.result[0]
   if(!response.ok || meta.symbol!==ticker || meta.currency!=='USD' ||
     meta.exchangeTimezoneName!=='America/New_York' || !['EQUITY','ETF'].includes(meta.instrumentType) ||
-    !Array.isArray(timestamp)||!timestamp.length||timestamp.length>270)throw Error('Unsupported series')
+    !Array.isArray(timestamp)||!timestamp.length||timestamp.length>300)throw Error('Unsupported series')
   const q=indicators.quote[0],adjusted=indicators.adjclose[0].adjclose
   const bars=timestamp.map((t,i)=>{
     const day=new Date(t*1000).toISOString().slice(0,10)

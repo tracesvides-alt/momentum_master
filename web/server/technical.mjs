@@ -40,6 +40,17 @@ export function technical(bars) {
   const row=rows.at(-1)
   const result={price:row.close,change:rows.length>1?(row.close/rows.at(-2).close-1)*100:null,
     ma20:row.ma20,ma50:row.ma50,ma200:sma(closes,200),signals:[]}
+  const price=closes.at(-1)
+  const ret=n=>closes.length>=n?(price/closes.at(-n)-1)*100:null
+  const year=bars.at(-1).day?.slice(0,4)
+  const prior=bars.filter(b=>b.day && b.day.slice(0,4)<year).at(-1)?.close
+  const first=bars.find(b=>b.day && b.day.slice(0,4)===year)
+  const base=prior??first?.open
+  result.returns={'1d':ret(2),'5d':ret(5),'1mo':ret(21),'3mo':ret(63),'6mo':ret(126),
+    YTD:base>0?(price/base-1)*100:null,'1y':ret(252)}
+  result.previousChange=closes.length>=3?(closes.at(-2)/closes.at(-3)-1)*100:null
+  result.rsi=Number.isFinite(row.rsi)?row.rsi:null
+  result.rvol=Number.isFinite(row.vol)?row.vol:null
   if(rows.length<55)return {...result,status:'short'}
   const {close,open,rsi,ma50,vol,hist,cross,breakout,band,exit}=row
   const p=rows.at(-2)

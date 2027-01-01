@@ -1,5 +1,5 @@
 import React,{useEffect,useState} from 'react'
-import {percent,tone,usd} from './market.mjs'
+import {percent,tone,usd,referenceRank} from './market.mjs'
 
 export function useAnalysis({value,time,sync,online},current){
   const [state,set]=useState(null)
@@ -50,4 +50,20 @@ export function PrivateRow({ticker,data}){
     {data.status==='short'?<span className="signal-off">履歴不足 · 判定には55営業日分必要です</span>:
       !data.signals.length && <span className="signal-off">シグナルなし</span>}
   </>
+}
+
+import {useCollection} from './Collection.jsx'
+import {useMarket} from './Access.jsx'
+import {DetailContent} from './Lists.jsx'
+
+export function PrivateDetail({ticker}){
+  const market=useMarket(),collection=useCollection()
+  const analysis=useAnalysis(collection,market.current)
+  const data=analysis(ticker)
+  if(!['ready','short'].includes(data.status))return <p className="hint" role="status">{labels[data.status]||'取得待ち'}</p>
+  const item=referenceRank(data,market.current,market.before)
+  const events=data.signals.map(s=>({key:s.group,Reason:s.reason}))
+  return <DetailContent ticker={ticker} name={data.name} sector={data.industry} stock={data}
+    item={item} events={events} signalStatus={data.status==='short'?'履歴不足のため判定できません。':undefined}
+    notice={<p className="hint">個別分析 · {data.date} 米国。順位は日次対象にこの銘柄を加えた場合の参考値です。{!item?' 順位は比較不可です。':''}</p>}/>
 }

@@ -69,9 +69,9 @@ function SearchStocks() {
 function StockRow({row,detail}) {
   const {confirm,disabled}=useCollection()
   const {ticker,name,stock,signals}=row
-  const Tag=stock?'button':'div'
+  const Tag='button'
   return <div className="personal-row">
-    <Tag className="row-main" {...(stock?{onClick:()=>detail(ticker)}:{})}>
+    <Tag className="row-main" onClick={()=>detail(ticker)}>
       {!stock?<PrivateRow ticker={ticker} data={row.analysis}/>:<span className="row-prices">
         <span className="name"><b>{ticker}</b><small>{stock?name:'日次データに未収録'}</small></span>
         {stock && <span className="quote"><strong className={tone(stock.returns['1d'])}>{percent(stock.returns['1d'])}</strong><small>${usd(stock.price)}</small></span>}

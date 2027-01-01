@@ -99,7 +99,7 @@ export function assemble(days,metricsToday,signalsRaw,metadata,prior) {
     const match=Object.keys(stocks).filter(t=>prior.stocks[t] &&
       Math.abs((stocks[t].price/prior.stocks[t].price-1)*100-stocks[t].returns['1d'])<0.1)
     if(match.length>=0.9*Object.keys(stocks).length) {
-      before={schema_version:1,trading_date:priorDay.trading_date,rankings:prior.rankings,ties:prior.ties,comparable:match}
+      before={schema_version:1,trading_date:priorDay.trading_date,rankings:prior.rankings,ties:prior.ties,changes:Object.fromEntries(Object.entries(prior.stocks).map(([t,s])=>[t,s.returns['1d']])),comparable:match}
     }
   }
   // US benchmarks have one point per estimated session. Other assets use actual run dates.
