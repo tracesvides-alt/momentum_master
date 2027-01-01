@@ -1,5 +1,6 @@
 import React,{useEffect,useState} from 'react'
 import {percent,tone,usd,referenceRank} from './market.mjs'
+import {ChevronRight} from 'lucide-react'
 
 export function useAnalysis({value,time,sync,online},current){
   const [state,set]=useState(null)
@@ -32,9 +33,9 @@ export function useAnalysis({value,time,sync,online},current){
   return t=>active?.items?.[t]??{status:!enabled?'sample':!online?'offline':active?.status||'pending'}
 }
 
-const labels={sample:'日次データに未収録',pending:'未収録 · 取得待ち',offline:'未収録 · オフライン',
-  disabled:'未収録 · 自動分析は未設定',invalid:'銘柄無効の可能性 · コードを確認してください',
-  failed:'未収録 · 取得失敗 · 時間をおいて同期してください',stale:'更新あり · 再同期してください'}
+const labels={sample:'サンプルにデータなし',pending:'集計待ち',offline:'オフライン · 集計待ち',
+  disabled:'自動集計は未設定',invalid:'銘柄無効の可能性 · コードを確認してください',
+  failed:'取得失敗 · 時間をおいて同期してください',stale:'更新あり · 再同期してください'}
 
 export function PrivateRow({ticker,data}){
   if(!['short','ready'].includes(data.status))return <span className="name"><b>{ticker}</b>
@@ -43,11 +44,9 @@ export function PrivateRow({ticker,data}){
     <span className="row-prices">
       <span className="name"><b>{ticker}</b><small>{data.name}</small></span>
       <span className="quote"><strong className={tone(data.change)}>{percent(data.change)}</strong><small>${usd(data.price)}</small></span>
+      <ChevronRight className="chev" size={15}/>
     </span>
-    <span className="analysis-label">日次未収録 · 個別分析 {data.date}</span>
-    <span className="analysis-averages">{[20,50,200].map(n=><span key={n}>{n}日線 <b>{usd(data['ma'+n])}</b></span>)}</span>
-    <span className="analysis-label">{data.industry && data.industry+' · '}決算予定 {data.earnings||'未取得'}</span>
-    {data.status==='short'?<span className="signal-off">履歴不足 · 判定には55営業日分必要です</span>:
+    {data.status==='short'?<span className="signal-off">履歴不足 · 判定待ち</span>:
       !data.signals.length && <span className="signal-off">シグナルなし</span>}
   </>
 }
@@ -65,5 +64,5 @@ export function PrivateDetail({ticker}){
   const events=data.signals.map(s=>({key:s.group,Reason:s.reason}))
   return <DetailContent ticker={ticker} name={data.name} sector={data.industry} stock={data}
     item={item} events={events} signalStatus={data.status==='short'?'履歴不足のため判定できません。':undefined}
-    notice={<p className="hint">個別分析 · {data.date} 米国。順位は日次対象にこの銘柄を加えた場合の参考値です。{!item?' 順位は比較不可です。':''}</p>}/>
+    notice={<p className="hint">基準日 {data.date} 米国。順位は日次対象にこの銘柄を加えた場合の参考値です。{!item?' 順位は比較不可です。':''}</p>}/>
 }

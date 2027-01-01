@@ -77,7 +77,10 @@ test('収録済みを除き、部分障害を隔離。暗号化キャッシュ�
   assert.equal(a.writes(),1)
   a.advance()
   items.splice(1,1)
-  assert.deepEqual(Object.keys((await a.run(true)).items),['FAILED'])
+  const refreshed=await a.run(true)
+  assert.deepEqual(Object.keys(refreshed.items),['INCLUDED','FAILED'])
+  assert.equal(refreshed.items.INCLUDED.source,'daily')
+  assert.equal(refreshed.items.FAILED.source,'personal')
   assert.deepEqual(a.seen,['EXCLUDED','FAILED','FAILED'])
   assert.equal(a.writes(),2)
   const b=mock(['CONCURRENT'])
@@ -126,4 +129,40 @@ test('参考順位は同率と前営業日不足を区別する',()=>{
   assert.deepEqual(referenceRank({returns:{'1d':2}},current,null),{rank:2,old:null,delta:null})
   assert.equal(referenceRank({returns:{'1d':3}},current,before),null)
   assert.equal(referenceRank({returns:{'1d':null}},current,before),null)
+})
+
+test('画面を開かなくても登録全件を日次保存し、世代更新と削除に追従する',async()=>{
+  const items=['PUBLIC','PRIVATE']
+  let generation=1,stored=null,etag=0
+  const requests=[]
+  const run=analysisService({key:key(),collection:async()=>({body:{version:1,items}}),
+    market:async()=>({current:{trading_date:date,generation_id:String(generation),
+      stocks:{PUBLIC:{price:100+generation,returns:{'1d':generation}}},
+      signals:{Buy_Breakout:[{Ticker:'PUBLIC',Reason:'高値圏'}]}},company:{PUBLIC:{name:'Public'}}}),
+    reference:async()=>({}),lookup:async(t)=>{requests.push(t);return {status:'ready',price:10+generation,returns:{'1d':1}}},
+    read:async()=>stored?{statusCode:200,blob:{size:stored.length,etag:String(etag)},stream:new Response(stored).body}:null,
+    write:async(_,body,opts)=>{assert.equal(opts.access,'private');stored=body;etag++}})
+  const first=await run(true)
+  assert.equal(first.items.PUBLIC.source,'daily')
+  assert.equal(first.items.PUBLIC.signals[0].reason,'高値圏')
+  assert.equal(first.items.PRIVATE.source,'personal')
+  assert.deepEqual(requests,['PRIVATE'])
+  generation++
+  const next=await run(true)
+  assert.equal(next.items.PUBLIC.price,102)
+  assert.equal(next.items.PRIVATE.price,12)
+  assert.deepEqual(requests,['PRIVATE','PRIVATE'])
+  items.pop()
+  assert.deepEqual(Object.keys((await run(true)).items),['PUBLIC'])
+})
+
+test('日次データが遅延・失敗している場合は定期集計を成功扱いしない',async()=>{
+  for(const flag of ['late','failed']){
+    let writes=0
+    const run=analysisService({key:key(),collection:async()=>({body:{version:1,items:[]}}),
+      market:async()=>({current:{trading_date:date,stocks:{}},[flag]:true}),
+      write:async()=>{writes++}})
+    await assert.rejects(run(true),/Daily source not ready/)
+    assert.equal(writes,0)
+  }
 })

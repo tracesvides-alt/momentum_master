@@ -23,14 +23,24 @@ export function analysisService({market=makeReader({initial}),collection=private
 
   async function run(scheduled){
     const {body:list}=await collection()
-    const {current}=await market()
+    const {current,company,failed,late}=await market()
+    if(scheduled && (failed || late))throw Error('Daily source not ready')
     const date=current.trading_date
     const missing=list.items.filter(t=>!current.stocks[t])
     const cache=await load()
     const items={},queue=[]
+    // Store the complete personal list for each daily generation.
+    for(const t of list.items){
+      const stock=current.stocks[t]
+      if(!stock)continue
+      const signals=Object.entries(current.signals??{}).flatMap(([group,rows])=>
+        rows.filter(row=>row.Ticker===t).map(row=>({group,reason:row.Reason})))
+      items[t]={...stock,status:'ready',source:'daily',date,name:company?.[t]?.name||t,
+        industry:company?.[t]?.sector||null,signals}
+    }
     for(const t of missing){
       const old=cache.items[t]
-      if(cache.date===date && cache.generation===current.generation_id && old && (!['ready','short'].includes(old.status)||old.returns) && (old.status!=='failed'||clock()-old.at<300000))items[t]=old
+      if(cache.date===date && cache.generation===current.generation_id && old && old.source!=='daily' && (!['ready','short'].includes(old.status)||old.returns) && (old.status!=='failed'||clock()-old.at<300000))items[t]=old
       else queue.push(t)
     }
     const batch=queue.slice(0,scheduled?100:4)
@@ -39,8 +49,8 @@ export function analysisService({market=makeReader({initial}),collection=private
     async function worker(){
       while(index<batch.length && clock()<deadline){
         const ticker=batch[index++]
-        try{items[ticker]=await lookup(ticker,date)}
-        catch{items[ticker]={status:'failed',at:clock()}}
+        try{items[ticker]={...await lookup(ticker,date),source:'personal'}}
+        catch{items[ticker]={status:'failed',at:clock(),source:'personal'}}
       }
     }
     const [info]=await Promise.all([batch.length?reference(current.generation_id):{},worker(),worker()])
@@ -52,10 +62,11 @@ export function analysisService({market=makeReader({initial}),collection=private
       result.earnings=typeof earnings==='string' && /^\d{4}-\d{2}-\d{2}$/.test(earnings) && earnings>=date?earnings:null
       result.industry=typeof industry==='string'?industry.slice(0,60):null
     }
-    if(index || Object.keys(cache.items).some(t=>!missing.includes(t))){
+    if(index || cache.date!==date || cache.generation!==current.generation_id ||
+      cache.version!==list.version || cache.schema!==2 || Object.keys(cache.items).some(t=>!list.items.includes(t))){
       // Never persist results against a list edited during a slow fetch.
       if((await collection()).body.version!==list.version)throw Error('List changed')
-      const bytes=new TextEncoder().encode(JSON.stringify({date,generation:current.generation_id,items}))
+      const bytes=new TextEncoder().encode(JSON.stringify({schema:2,date,generation:current.generation_id,version:list.version,items}))
       const encrypted=await new CompactEncrypt(bytes).setProtectedHeader({alg:'dir',enc:'A256GCM',typ:type})
         .encrypt(base64url.decode(key))
       await write(path,encrypted,{...options(),addRandomSuffix:false,contentType:'application/octet-stream',

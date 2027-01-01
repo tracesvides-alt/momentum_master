@@ -56,9 +56,9 @@ function SearchStocks() {
     {key && <div className="panel matches">{[...found,...(unknown?[key]:[])].map(t=>{
       const item=market.company[t],has=value?.items.includes(t)
       return <div className="match" key={t}><span className="name"><b>{t}</b>
-        <small>{item?.name || '日次データ未収録・登録できます'}</small></span>
+        <small>{item?.name || '登録後に自動集計します'}</small></span>
         <button disabled={disabled || has} className="add-symbol" onClick={()=>save(t)} aria-label={t+(has?' 登録済み':' を追加')}>
-          {has?<><Check size={14}/>登録済み</>:<><Plus size={15}/>{item?'追加':'未収録で追加'}</>}</button></div>
+          {has?<><Check size={14}/>登録済み</>:<><Plus size={15}/>{item?'追加':'追加'}</>}</button></div>
     })}
     {!found.length && !unknown && <p className="empty">該当なし。ティッカーは半角英数字で入力してください。</p>}
     {found.length===8 && !exact && <p className="subnote">先頭8件を表示しています。入力を続けて絞り込めます。</p>}</div>}
@@ -95,7 +95,7 @@ export function MyStocks({detail,history,goRank,openSettings}) {
     return {...row,analysis:result,signals:result.signals??[]}
   })
   const matches=rows.filter(row=>row.signals.length)
-  const missing=rows.filter(row=>!row.stock)
+  const missing=rows.filter(row=>!row.stock && !['ready','short'].includes(row.analysis?.status))
   const visible=filter==='all'?rows:filter==='signals'?matches:missing
   return <section className="page my-stocks">
     <div className="my-head"><h1>マイ銘柄<span className="counter">{value?rows.length+'件':'―'}</span></h1>
@@ -109,13 +109,13 @@ export function MyStocks({detail,history,goRank,openSettings}) {
     <SyncNotice/>
     <SearchStocks/>
     {value && rows.length>0 && <>
-      <div className="segments stock-filters">{[['all','すべて',rows],['signals','シグナル',matches],['missing','未収録',missing]].map(([key,label,list])=>
+      <div className="segments stock-filters">{[['all','すべて',rows],['signals','シグナル',matches],['missing','集計待ち',missing]].map(([key,label,list])=>
         <button key={key} aria-pressed={filter===key} onClick={()=>choose(key)}>{label} <b>{list.length}</b></button>)}</div>
       <div className="panel personal-list">
         {visible.map(row=><StockRow key={row.ticker} row={row} detail={detail}/>)}
-        {!visible.length && <div className="empty">{filter==='missing'?'未収録の銘柄はありません。':'該当するシグナルはありません。'}</div>}
+        {!visible.length && <div className="empty">{filter==='missing'?'集計待ちの銘柄はありません。':'該当するシグナルはありません。'}</div>}
       </div>
-      <p className="subnote">登録順・騰落率は前日比です。未収録は日次ランキングの対象外です。個別分析の結果はマイ銘柄内だけに表示します。</p>
+      <p className="subnote">登録順に表示しています。騰落率は前日比です。マイ銘柄は毎日自動集計します。</p>
     </>}
     {value && rows.length===0 && <div className="panel start-list">
       <span><Star size={27}/></span>
