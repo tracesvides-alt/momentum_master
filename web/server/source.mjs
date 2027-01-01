@@ -24,7 +24,7 @@ export async function download({fetcher=fetch,now=Date.now(),known=null}={}) {
   const signal=AbortSignal.timeout(11000)
   const list=JSON.parse(await read(history,160000,fetcher,signal))
   if(!Array.isArray(list) || !list.length || list.length>8 || list.some(r=>!/^[0-9a-f]{40}$/.test(r.sha)))throw Error('Invalid history')
-  if(known?.current.generation_id===list[0].sha && known.before && known.current.sectorStrength && !known.failed && !known.missingNames)return known
+  if(known?.current.generation_id===list[0].sha && known.before && known.current.sectorStrength && known.current.persistence && !known.failed && !known.missingNames)return known
   const file=(id,name)=>{
     if(!Object.hasOwn(limits,name) || !/^[0-9a-f]{40}$/.test(id))throw Error('Invalid source')
     return read('https://raw.githubusercontent.com/'+repo+'/'+id+'/data/'+name,limits[name],fetcher,signal)

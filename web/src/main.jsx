@@ -133,7 +133,7 @@ function App() {
     history.replaceState(next,'')
   }
   const close=()=>{if(history.state?.overlay)history.back()}
-  const show=ticker=>push({overlay:ticker})
+  const show=(ticker,detailContext=null)=>push({overlay:ticker,detailContext})
   const pick=id=>page==='signals'?replace({group:id}):push({page:'signals',group:id})
   const title=overlay==='settings'?'設定':overlay==='backups'?'バックアップ':overlay==='indices'?'主要指数・資産':overlay
   return <Market.Provider value={access.data}>
@@ -169,7 +169,7 @@ function App() {
     {overlay && <Sheet title={title} close={close}>
       {overlay==='settings'?<Settings mode={mode} setMode={setMode} access={access} close={close}/>:!available?<p className="hint">データを読み込めません。設定から再試行できます。</p>:overlay==='backups'?<Backups close={close}/>:overlay==='indices'?
         <IndexList index={index} choose={id=>{changeIndex(id);close()}}/>:
-        (page==='favorites' && !access.data.current.stocks[overlay])?<PrivateDetail ticker={overlay}/>:<StockDetail ticker={overlay} period={page==='rank'?period:'1d'} kind={page==='rank'?kind:'stocks'} side={page==='rank' && kind!=='sectors'?side:'top'}/>}
+        (page==='favorites' && !access.data.current.stocks[overlay])?<PrivateDetail ticker={overlay}/>:<StockDetail ticker={overlay} period={page==='rank'?period:'1d'} kind={page==='rank'?kind:'stocks'} context={route.detailContext} side={page==='rank' && kind!=='sectors'?side:'top'}/>}
     </Sheet>}
     </Collection>
   </Market.Provider>

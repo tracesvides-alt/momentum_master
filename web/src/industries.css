@@ -85,3 +85,6 @@
 .strength-row .name {min-width:0}
 .strength-row .quote {text-align:right;flex-shrink:0}
 .strength-list .hint {padding:12px}
+.persistence-row {width:100%;text-align:left}
+.persistence-row .name {flex:1}
+.persistence-row .chev {flex-shrink:0}

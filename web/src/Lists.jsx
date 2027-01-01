@@ -121,17 +121,44 @@ function StockRanking({period,side,query,detail}) {
     <div className="list-summary"><b>{periods[period]}の{side==='top'?'上位':'下位'} {visible.length}件</b><span>{before?'前日差は'+shortDate(before.trading_date)+'比':'前営業日の比較なし'}</span></div>
     <StockRows rows={visible} side={side} detail={detail}/>
     <p className="subnote">「新規」は前営業日の11位以下から10位以内に入った銘柄です。前日の順位や価格を確認できない場合、同率で順序が定まらない場合は比較不可と表示します。</p>
+    {!query && side==='top' && <Persistence period={period} data={current.persistence} company={company} detail={detail}/>}
   </>
 }
 
-export function StockDetail({ticker:t,period,side,kind}) {
+function Persistence({period,data,company,detail}) {
+  return <section className="strength-panel">
+    <h3>連続ランク入り</h3>
+    <p className="subnote">{periods[period]}の騰落率で3営業日連続して上位10位以内、当日の相対出来高が2倍以上の銘柄です。</p>
+    {!data?<p className="hint">連続する3営業日の価格を確認できないため、判定できません。</p>:<>
+      <p className="subnote">{data.dates.map(shortDate).join(' → ')}（米国）</p>
+      <div className="panel strength-list">
+        {data.periods[period].map(({ticker,ranks,rvol,change})=>
+            <button key={ticker} className="strength-row persistence-row" onClick={()=>detail(ticker,'persistence')}>
+            <span className="name"><b>{ticker}</b><small>{company[ticker]?.name||ticker}</small>
+              <small>{ranks.map(r=>r+'位').join(' → ')}</small></span>
+            <span className="quote"><strong className={tone(change)}>{percent(change)}</strong><small>出来高 {rvol.toFixed(1)}倍</small></span>
+            <ChevronRight className="chev" size={15}/>
+          </button>)}
+        {!data.periods[period].length && <p className="hint">条件を満たす銘柄はありません。</p>}
+      </div>
+      <p className="subnote">全収録銘柄の騰落率で判定します。価格が連続しない銘柄と10位の境界で同率の銘柄は除外します。</p>
+    </>}
+  </section>
+}
+
+export function StockDetail({ticker:t,period,side,kind,context}) {
   const {current,before,company}=useMarket()
   const stock=current.stocks[t]
   if(!stock)return <Empty>この集計に該当する銘柄はありません。</Empty>
-  const item=kind==='themes'?null:ranking(current,before,period,side).find(r=>r.ticker===t)
+  const item=kind==='themes' || context==='persistence'?null:ranking(current,before,period,side).find(r=>r.ticker===t)
+  const persistence=context==='persistence'?current.persistence?.periods[period]?.find(r=>r.ticker===t):null
+  const notice=persistence?<div className="comparison">
+    <div><small>{periods[period]}・連続ランク入り</small><b>{persistence.ranks.map(r=>r+'位').join(' → ')}</b></div>
+    <div><small>当日の相対出来高</small><b>{persistence.rvol.toFixed(1)}倍</b></div>
+  </div>:null
   const events=Object.entries(current.signals).flatMap(([key,items])=>items.filter(v=>v.Ticker===t).map(v=>({...v,key})))
   return <DetailContent ticker={t} stock={stock} name={company[t].name} sector={company[t].sector}
-    item={item} period={period} side={side} kind={kind} events={events}
+    item={item} period={period} side={side} kind={kind} events={events} notice={notice}
     theme={kind==='themes'?<ThemePosition ticker={t} period={period} side={side}/>:null}/>
 }
 

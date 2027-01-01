@@ -1,5 +1,6 @@
 // Synthetic fixtures only. Never import an actual cache, notification or private data into a preview.
 import { periods } from './market.mjs'
+import { persistentLeaders } from './persistence.mjs'
 
 const universe = [
   ['AERX','エアロニクス','宇宙',148.25,8.42,8],
@@ -103,3 +104,13 @@ export const current = {
   }
 }
 current.reversal_candidates = current.signals.Buy_Reversal.slice(0,10).map(r=>r.Ticker)
+
+// Synthetic prior sessions for the three-session opportunity display.
+function earlier(snapshot,factor) {
+  return {stocks:Object.fromEntries(Object.entries(snapshot.stocks).map(([t,s])=>{
+    const returns=Object.fromEntries(Object.entries(s.returns).map(([p,v])=>[p,v*factor]))
+    return [t,{...s,price:s.price/(1+s.returns['1d']/100),returns}]
+  }))}
+}
+const samplePrior=earlier(current,.8),sampleOlder=earlier(samplePrior,.9)
+current.persistence=persistentLeaders(current,samplePrior,sampleOlder,['2026-12-29','2026-12-30','2026-12-31'])
