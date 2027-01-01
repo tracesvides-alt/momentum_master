@@ -383,6 +383,13 @@ def main():
         except Exception:
             print("::warning::Stage 2 export unavailable.")
 
+        # Optional market regime inputs, kept separate from legacy rankings.
+        try:
+            from market_regime import export_safely as export_regime
+            export_regime(history_dict, index_sessions, csv_path)
+        except Exception:
+            print("::warning::Market regime export unavailable.")
+
         export_mobile_snapshot(csv_path, history_dict, candidates, daily_signals_clean,
                                indices_data, index_sessions)
             

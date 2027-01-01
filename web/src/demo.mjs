@@ -1,6 +1,7 @@
 // Synthetic fixtures only. Never import an actual cache, notification or private data into a preview.
 import { periods } from './market.mjs'
 import { persistentLeaders } from './persistence.mjs'
+import {classifyRegime} from './regime.mjs'
 
 const universe = [
   ['AERX','エアロニクス','宇宙',148.25,8.42,8],
@@ -104,6 +105,9 @@ export const current = {
   }
 }
 current.reversal_candidates = current.signals.Buy_Reversal.slice(0,10).map(r=>r.Ticker)
+const sampleRegime={vix:17.8,spy:592.4,sma50:581.3,sma200:554.2}
+current.regime={...sampleRegime,status:'ready',date:current.trading_date,key:classifyRegime(sampleRegime)}
+current.regimeStatus='ready'
 
 // Synthetic prior sessions for the three-session opportunity display.
 function earlier(snapshot,factor) {

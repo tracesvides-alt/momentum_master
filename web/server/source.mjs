@@ -1,11 +1,13 @@
 import {assemble,readDay,readStocks} from './market.mjs'
 import {latestClose} from './sessions.mjs'
 import {readStage2,attachPrevious} from './stage2.mjs'
+import {readRegime} from './regime.mjs'
 
 const repo='tracesvides-alt/momentum_master'
 const history='https://api.github.com/repos/'+repo+'/commits?sha=main&path=data%2Flast_updated.txt&per_page=8'
 const limits={'last_updated.txt':100,'indices_cache.json':32000,'momentum_cache.csv':1800000,
-  'daily_signals_cache.json':1000000,'metadata_cache.json':2500000,'stage2_indicators.json':1500000}
+  'daily_signals_cache.json':1000000,'metadata_cache.json':2500000,'stage2_indicators.json':1500000,
+  'market_regime.json':4096}
 
 async function read(url,limit,fetcher,signal,optional=false) {
   const response=await fetcher(url,{signal,redirect:'error',cache:'no-store',headers:{'User-Agent':'momentum-master-reader'}})
@@ -29,7 +31,8 @@ export async function download({fetcher=fetch,now=Date.now(),known=null}={}) {
   if(known?.current.generation_id===list[0].sha && known.before && known.current.sectorStrength && known.current.persistence && !known.retryIndicators && !known.failed && !known.missingNames)return known
   const file=(id,name)=>{
     if(!Object.hasOwn(limits,name) || !/^[0-9a-f]{40}$/.test(id))throw Error('Invalid source')
-    return read('https://raw.githubusercontent.com/'+repo+'/'+id+'/data/'+name,limits[name],fetcher,signal,name==='stage2_indicators.json')
+    return read('https://raw.githubusercontent.com/'+repo+'/'+id+'/data/'+name,limits[name],fetcher,signal,
+      name==='stage2_indicators.json' || name==='market_regime.json')
   }
   const metrics=id=>file(id,'momentum_cache.csv').then(text=>({...readStocks(text),text}))
   const indicators=id=>file(id,'stage2_indicators.json').catch(()=>undefined)
@@ -47,22 +50,25 @@ export async function download({fetcher=fetch,now=Date.now(),known=null}={}) {
     const previousPrior=prior && older.find(v=>v.trading_date===prior.previous_trading_date)
     const id=current.generation_id
     try {
-      const [csv,signals,metadata,before,previousBefore,stage2Raw,priorRaw]=await Promise.all([
+      const [csv,signals,metadata,before,previousBefore,stage2Raw,priorRaw,regimeRaw]=await Promise.all([
         metrics(id),file(id,'daily_signals_cache.json').then(JSON.parse),
         file(id,'metadata_cache.json').then(JSON.parse).catch(()=>null),
         prior?metrics(prior.generation_id).catch(()=>null):null,
         previousPrior?file(previousPrior.generation_id,'momentum_cache.csv').then(readStocks).catch(()=>null):null,
-        indicators(id),prior?indicators(prior.generation_id):null
+        indicators(id),prior?indicators(prior.generation_id):null,
+        file(id,'market_regime.json').catch(()=>undefined)
       ])
       if(before && Object.keys(csv.stocks).length < 0.9*Object.keys(before.stocks).length)throw Error('Coverage drop')
       const data=assemble([current,...older],csv,signals,metadata,before,previousBefore)
       data.current.stage2=stage2Raw?readStage2(stage2Raw,csv.text,current,csv.stocks):null
       data.current.stage2Status=data.current.stage2?'ready':stage2Raw===null?'pending':'invalid'
+      data.current.regime=regimeRaw?readRegime(regimeRaw,csv.text,current):null
+      data.current.regimeStatus=data.current.regime?.status || (regimeRaw===null?'pending':'invalid')
       if(data.current.stage2 && data.before && priorRaw){
         const priorStage=readStage2(priorRaw,before.text,prior,before.stocks)
         attachPrevious(data.current,data.before,priorStage,before.stocks)
       }
-      if(stage2Raw===undefined || priorRaw===undefined)data.retryIndicators=true
+      if(stage2Raw===undefined || priorRaw===undefined || regimeRaw===undefined)data.retryIndicators=true
       return {...data,failed:i>0,missingNames:!metadata}
     }catch { /* Try the preceding complete generation, never a mixture. */ }
   }

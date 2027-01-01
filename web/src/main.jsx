@@ -6,6 +6,7 @@ import {MyStocks,Backups} from './MyStocks.jsx'
 import {Collection} from './Collection.jsx'
 import {PrivateDetail} from './PrivateAnalysis.jsx'
 import {Hero,Status,IndexList} from './Market.jsx'
+import {MarketRegime} from './MarketRegime.jsx'
 import {HomeRanks,RankScreen,SignalsBar,SignalScreen,StockDetail} from './Lists.jsx'
 import {Market,Connection,useAccess,UpdateNotice,canLogin} from './Access.jsx'
 import '@fontsource-variable/dm-sans'
@@ -151,6 +152,7 @@ function App() {
       {page==='home' && <div className="home">
         <div><h1 className="sr">米国市場の概要</h1>
           <Hero key={index+access.data.current.generated_at} index={index} open={()=>show('indices')}/>
+          <MarketRegime/>
           <section><div className="section-title">
             <h2>売買シグナル</h2><button className="more" onClick={()=>pick('Buy_Breakout')}>一覧を見る<ChevronRight size={16}/></button>
           </div><SignalsBar choose={pick}/></section>
