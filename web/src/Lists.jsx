@@ -1,5 +1,7 @@
 import React, {useState} from 'react'
-import {ArrowUp, ArrowDown, ChevronRight, ChartNoAxesColumn, TrendingDown, CornerRightUp, Zap, Search, X} from 'lucide-react'
+import {ArrowUp, ArrowDown, ChevronRight, ChartNoAxesColumn, TrendingDown, CornerRightUp, Zap, Search, X, ChartCandlestick, Layers, Factory} from 'lucide-react'
+import {Themes,Sectors,ThemePosition} from './Industries.jsx'
+import {normalize} from './industries.mjs'
 import {StarControl} from './MyStocks.jsx'
 import {useMarket} from './Access.jsx'
 import {groups,periods,ranking,signalList,usd,percent,tone,shortDate} from './market.mjs'
@@ -81,31 +83,52 @@ export function HomeRanks({go,detail}) {
   </section>
 }
 
-export function RankScreen({period,side,change,detail}) {
-  const {current,before,company}=useMarket()
-  const [query,search] = useState('')
-  const rows=ranking(current,before,period,side)
-  const key=query.trim().toUpperCase()
-  const visible=key ? rows.filter(({ticker})=>(ticker+' '+company[ticker].name).toUpperCase().includes(key)) : rows.slice(0,10)
-  return <section className="page">
-    <h1>ランキング</h1>
-    <div className="segments">{[['top','上位'],['bottom','下位']].map(([id,label])=>
-      <button key={id} aria-pressed={side===id} onClick={()=>change(period,id)}>{label}</button>)}</div>
-    <div className="periods">{Object.entries(periods).map(([id,label])=>
-      <button key={id} aria-pressed={id===period} onClick={()=>change(id,side)}>{label}</button>)}</div>
-    <div className="search"><Search size={17}/><input type="search" enterKeyHint="search" placeholder="ティッカー・社名で検索" aria-label="銘柄を検索" value={query} onChange={e=>search(e.target.value)}/>
+const rankTypes = {
+  stocks:['個別銘柄',ChartCandlestick,'ティッカー・社名で検索','銘柄を検索'],
+  themes:['テーマETF',Layers,'テーマ名・ティッカーで検索','テーマETFを検索'],
+  sectors:['業種',Factory,'業種名・ティッカー・社名で検索','業種を検索']
+}
+
+export function RankScreen({period,side,kind='stocks',change,detail}) {
+  const [query,search]=useState('')
+  const [,,placeholder,label]=rankTypes[kind]
+  const key=normalize(query)
+  const view={period,side,query:key,detail}
+  return <section className="page rank-page">
+    <div className="rank-heading"><h1>ランキング</h1>
+      {kind!=='sectors' && <div className="segments rank-side">{[['top','上位'],['bottom','下位']].map(([id,name])=>
+        <button key={id} aria-pressed={side===id} onClick={()=>change({side:id})}>{name}</button>)}</div>}
+    </div>
+    <div className="segments rank-types" role="group" aria-label="ランキングの種類">
+      {Object.entries(rankTypes).map(([id,[name,Icon]])=>
+        <button key={id} aria-pressed={kind===id} onClick={()=>{if(kind!==id){search('');change({kind:id})}}}>
+          <Icon size={16} aria-hidden="true"/>{name}</button>)}
+    </div>
+    <div className="periods" role="group" aria-label="集計期間">{Object.entries(periods).map(([id,name])=>
+      <button key={id} aria-pressed={id===period} onClick={()=>change({period:id})}>{name}</button>)}</div>
+    <div className="search"><Search size={17}/><input type="search" enterKeyHint="search" autoComplete="off" maxLength={90}
+      placeholder={placeholder} aria-label={label} value={query} onChange={e=>search(e.target.value)}/>
       {query && <button aria-label="検索をクリア" onClick={()=>search('')}><X size={16}/></button>}</div>
-    <div className="list-summary"><b>{periods[period]}の{side==='top'?'上位':'下位'} {visible.length}件</b><span>{before?'前日差は'+shortDate(before.trading_date)+'比':'前営業日の比較なし'}</span></div>
-    <StockRows rows={visible} side={side} detail={detail}/>
-    <p className="subnote">「新規」は前営業日の11位以下から10位以内に入った銘柄です。前日の順位や価格を確認できない場合、同率で順序が定まらない場合は比較不可と表示します。</p>
+    {kind==='themes'?<Themes {...view}/>:kind==='sectors'?<Sectors {...view}/>:<StockRanking {...view}/>}
   </section>
 }
 
-export function StockDetail({ticker:t,period,side}) {
+function StockRanking({period,side,query,detail}) {
+  const {current,before,company}=useMarket()
+  const rows=ranking(current,before,period,side)
+  const visible=query?rows.filter(({ticker})=>normalize(ticker+' '+company[ticker].name).includes(query)):rows.slice(0,10)
+  return <>
+    <div className="list-summary"><b>{periods[period]}の{side==='top'?'上位':'下位'} {visible.length}件</b><span>{before?'前日差は'+shortDate(before.trading_date)+'比':'前営業日の比較なし'}</span></div>
+    <StockRows rows={visible} side={side} detail={detail}/>
+    <p className="subnote">「新規」は前営業日の11位以下から10位以内に入った銘柄です。前日の順位や価格を確認できない場合、同率で順序が定まらない場合は比較不可と表示します。</p>
+  </>
+}
+
+export function StockDetail({ticker:t,period,side,kind}) {
   const {current,before,company}=useMarket()
   const stock=current.stocks[t]
   if(!stock)return <Empty>この集計に該当する銘柄はありません。</Empty>
-  const item=ranking(current,before,period,side).find(r=>r.ticker===t)
+  const item=kind==='themes'?null:ranking(current,before,period,side).find(r=>r.ticker===t)
   const values=Object.values(stock.returns)
   const max=Math.max(1,...values.map(Math.abs))
   const events=Object.entries(current.signals).flatMap(([key,items])=>items.filter(v=>v.Ticker===t).map(v=>({...v,key})))
@@ -113,8 +136,9 @@ export function StockDetail({ticker:t,period,side}) {
     <p className="info-line">{company[t].name}　/　{company[t].sector}</p>
     <StarControl ticker={t}/>
     <div className="detail-price">${usd(stock.price)}<span className={tone(stock.returns['1d'])}>{percent(stock.returns['1d'])} <small>前日比</small></span></div>
+    {kind==='themes' && <ThemePosition ticker={t} period={period} side={side}/>}
     {item && <div className="comparison">
-      <div><small>{periods[period]}・{side==='top'?'上位':'下位'}順位</small><b>{item.old ? item.old+'位 → ':''}{item.rank}位</b></div>
+      <div><small>{kind==='sectors'?'全体の':''}{periods[period]}・{side==='top'?'上位':'下位'}順位</small><b>{item.old ? item.old+'位 → ':''}{item.rank}位</b></div>
       <div><small>前営業日からの変化</small><b className={tone(item.delta)}>{item.delta==null?'比較不可':item.delta===0?'変化なし':Math.abs(item.delta)+(item.delta>0?'位上昇':'位下降')}</b></div>
       {item.entered && <em>10位以内に新規ランクイン</em>}
     </div>}
