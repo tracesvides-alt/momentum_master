@@ -165,6 +165,7 @@ def main():
         # 5. 主要指数データ取得・保存
         print("Fetching Major Indices Data...")
         indices_data = {}
+        index_sessions = {}
         # Fetch 5 days history for calculation
         period_days = {'1d': 5, '5d': 10, '1mo': 35, '3mo': 100, '6mo': 200, 'YTD': 400, '1y': 400}
         
@@ -181,6 +182,7 @@ def main():
                     continue
 
                 period_returns = {}
+                index_sessions[ticker] = hist.index[-2:]
                 last_close = hist['Close'].iloc[-1]
                 
                 for pid, days_back_approx in period_days.items():
@@ -360,6 +362,13 @@ def main():
         with open(txt_path, "w") as f:
             f.write(datetime.now(JST).strftime("%Y-%m-%d %H:%M:%S"))
         print(f"Saved {txt_path}")
+
+        # Optional Stage 2 inputs use the same bars without changing legacy rankings.
+        try:
+            from stage2_indicators import export_safely
+            export_safely(df_metrics, history_dict, index_sessions, csv_path)
+        except Exception:
+            print("::warning::Stage 2 export unavailable.")
             
     else:
         print("Data update failed (Empty DataFrame)")
