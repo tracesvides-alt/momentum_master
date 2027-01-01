@@ -91,6 +91,19 @@ def fetch_metadata_batch(tickers):
     print("") # 改行
     return metadata
 
+def export_mobile_snapshot(csv_path, history, candidates, signals, indices, sessions):
+    """Keep mobile output failures isolated from legacy updates and notifications."""
+    try:
+        from migration.snapshot import export
+        # Read the exact same CSV as Streamlit, including its float round-trip.
+        result = export(pd.read_csv(csv_path), history, candidates, signals, indices, sessions)
+        print(f"Mobile snapshot ready ({result['trading_date']}, {result['stocks']} rows)")
+        return True
+    except Exception:
+        print("::warning::Mobile snapshot failed. Keeping the last successful version.")
+        return False
+
+
 def main():
     print(f"Starting Data Update: {datetime.now()}")
     
@@ -165,6 +178,7 @@ def main():
         # 5. 主要指数データ取得・保存
         print("Fetching Major Indices Data...")
         indices_data = {}
+        index_sessions = {}
         # Fetch 5 days history for calculation
         period_days = {'1d': 5, '5d': 10, '1mo': 35, '3mo': 100, '6mo': 200, 'YTD': 400, '1y': 400}
         
@@ -180,6 +194,7 @@ def main():
                     indices_data[ticker] = {"name": jp_name, "emoji": emoji, "error": True}
                     continue
 
+                index_sessions[ticker] = hist.index[-2:]
                 period_returns = {}
                 last_close = hist['Close'].iloc[-1]
                 
@@ -360,6 +375,9 @@ def main():
         with open(txt_path, "w") as f:
             f.write(datetime.now(JST).strftime("%Y-%m-%d %H:%M:%S"))
         print(f"Saved {txt_path}")
+
+        export_mobile_snapshot(csv_path, history_dict, candidates, daily_signals_clean,
+                               indices_data, index_sessions)
             
     else:
         print("Data update failed (Empty DataFrame)")
