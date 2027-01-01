@@ -196,9 +196,9 @@ dialog::backdrop {background:#040e1e85;backdrop-filter:blur(3px)}
   .home {display:grid;grid-template-columns:.95fr 1.05fr;gap:26px}
   .home-ranks>.section-title {margin-top:-6px;margin-bottom:7px}
   .status {padding:25px 2px 19px;font-size:13px}
-  nav {inset:env(safe-area-inset-top) 0 auto;margin:auto;height:78px;max-width:440px;background:transparent;backdrop-filter:none;border:0;display:flex;align-items:center;padding:0}
+  nav {inset:env(safe-area-inset-top) 0 auto;margin:auto;height:78px;max-width:480px;background:transparent;backdrop-filter:none;border:0;display:flex;align-items:center;padding:0}
   .navbar {gap:3px}
-  .navbar button {height:40px;width:auto;justify-content:center;flex-direction:row;gap:5px;padding-inline:8px;border-radius:12px;font-size:12px;white-space:nowrap}
+  .navbar button {height:44px;width:auto;justify-content:center;flex-direction:row;gap:4px;padding-inline:3px;border-radius:12px;font-size:12px;white-space:nowrap}
   .navbar button[aria-current] {background:var(--active)}
   .navbar button span {width:auto}
   .navbar button svg {width:18px}

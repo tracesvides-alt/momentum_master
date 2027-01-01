@@ -30,6 +30,7 @@ function source({bad=false,skip=false,skipOlder=false}={}) {
     if(name==='daily_signals_cache.json')return Response.json(!i && bad?{}:Object.fromEntries(Object.keys(groups).map(k=>[k,[]])))
     if(name==='metadata_cache.json')return Response.json({T1:{name:'Example',industry:'Example',summary:'excluded'}})
     if(name==='momentum_cache.csv')return (skip && i===1)||(skipOlder && i===2)?new Response(null,{status:404}):new Response(ranks(price))
+    if(name==='stage2_indicators.json')return new Response(null,{status:404})
     throw Error('unexpected URL')
   }
   return {fetcher,calls}
@@ -104,4 +105,36 @@ test('連打を集約し、障害時は直近の正常版に遅延・失敗を�
   assert.equal(saved.current.trading_date,day)
   const empty=makeReader({load:async()=>{throw Error('offline')}})
   await assert.rejects(empty())
+})
+
+import {createHash} from 'node:crypto'
+import {stageList} from '../src/stage2.mjs'
+
+test('各営業日のCSVと指標を検証し、前日のハッシュ不一致なら新規扱いしない',async()=>{
+  const {fetcher:base}=source()
+  let mismatch=false
+  const fetcher=async(url,options)=>{
+    const i=Number(url.split('/')[5]?.[0])
+    if(!url.endsWith('momentum_cache.csv') && !url.endsWith('stage2_indicators.json'))return base(url,options)
+    const price=101-i
+    const csv=ranks(price).split('\n').map((line,n)=>n?line.replace(/,1$/,','+n):line).join('\n')
+    if(url.endsWith('.csv'))return new Response(csv)
+    const trading_date=['2026-12-31','2026-12-30','2026-12-29'][i]
+    const rows=Object.fromEntries(Array.from({length:640},(_,k)=>['T'+k,{
+      status:'ready',as_of:trading_date,bars:252,price,sma50:i===1 && k===639?101:99,
+      sma150:97,sma200:95,sma200_20d_ago:90,sma200_slope_pct:(95/90-1)*100,
+      low52:70,high52:115,return_1y:k+1,rs_rating:(k+1)/640*99}]))
+    return Response.json({schema_version:1,trading_date,rows,universe_count:640,rs_count:640,
+      csv_sha256:createHash('sha256').update(i===1 && mismatch?'stale':csv).digest('hex')})
+  }
+  const first=await download({fetcher,now})
+  const found=stageList(first.current).rows
+  assert.deepEqual(found.filter(r=>r.state==='new').map(r=>r.ticker),['T639'])
+  assert.ok(found.some(r=>r.state==='continuing'))
+  mismatch=true
+  const later=await download({fetcher,now})
+  assert.equal(later.current.stage2Status,'ready')
+  assert.ok(stageList(later.current).rows.every(r=>r.state==='unknown'))
+  assert.deepEqual(later.current.rankings,first.current.rankings)
+  assert.deepEqual(later.current.signals,first.current.signals)
 })

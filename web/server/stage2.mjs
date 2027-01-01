@@ -1,3 +1,4 @@
+import {stageChecks} from '../src/stage2.mjs'
 import {createHash} from 'node:crypto'
 
 const fields=['sma50','sma150','sma200','sma200_20d_ago','sma200_slope_pct','high52','low52','return_1y','rs_rating']
@@ -45,4 +46,19 @@ export function readStage2(raw,csv,day,stocks) {
     }
     return {date:data.trading_date,universeCount:symbols.length,rsCount:eligible.length,rows:output}
   }catch{return null}
+}
+
+// Only share the five previous checks. Keep earlier raw indicators server-side.
+export function attachPrevious(current,before,prior,stocks) {
+  const stage=current.stage2
+  if(!stage || !prior || !before || stage.date!==current.trading_date ||
+    prior.date!==current.previous_trading_date || prior.date!==before.trading_date ||
+    prior.date>=stage.date || before.schema_version!==current.schema_version)return
+  stage.previousDate=prior.date
+  for(const t of before.comparable){
+    const row=stage.rows[t]
+    if(!row || row.status!=='ready')continue
+    const checks=stageChecks(stocks[t]?.price,prior.rows[t],prior.date)
+    if(checks)row.previousChecks=checks
+  }
 }

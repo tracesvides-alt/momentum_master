@@ -53,6 +53,7 @@ export function PrivateRow({ticker,data}){
 
 import {useCollection} from './Collection.jsx'
 import {useMarket} from './Access.jsx'
+import {referenceInputs} from './stage2.mjs'
 import {DetailContent} from './Lists.jsx'
 
 export function PrivateDetail({ticker}){
@@ -61,8 +62,12 @@ export function PrivateDetail({ticker}){
   const data=analysis(ticker)
   if(!['ready','short'].includes(data.status))return <p className="hint" role="status">{labels[data.status]||'取得待ち'}</p>
   const item=referenceRank(data,market.current,market.before)
+  const stage=market.current.stage2
+  const row=referenceInputs(data.stageInputs,stage)
   const events=data.signals.map(s=>({key:s.group,Reason:s.reason}))
   return <DetailContent ticker={ticker} name={data.name} sector={data.industry} stock={data}
+    stage2={row} stage2Status={market.current.stage2Status} reference
+    stage2Count={stage?stage.rsCount+(row?.status==='ready'?1:0):null}
     item={item} events={events} signalStatus={data.status==='short'?'履歴不足のため判定できません。':undefined}
     notice={<p className="hint">基準日 {data.date} 米国。順位は日次対象にこの銘柄を加えた場合の参考値です。{!item?' 順位は比較不可です。':''}</p>}/>
 }

@@ -2,6 +2,7 @@ import React, {useState} from 'react'
 import {ArrowUp, ArrowDown, ChevronRight, ChartNoAxesColumn, TrendingDown, CornerRightUp, Zap, Search, X, ChartCandlestick, Layers, Factory} from 'lucide-react'
 import {Themes,Sectors,ThemePosition} from './Industries.jsx'
 import {normalize} from './industries.mjs'
+import {Stage2Inputs} from './Stage2.jsx'
 import {StarControl} from './MyStocks.jsx'
 import {useMarket} from './Access.jsx'
 import {groups,periods,ranking,signalList,usd,percent,tone,shortDate} from './market.mjs'
@@ -159,37 +160,18 @@ export function StockDetail({ticker:t,period,side,kind,context}) {
   const events=Object.entries(current.signals).flatMap(([key,items])=>items.filter(v=>v.Ticker===t).map(v=>({...v,key})))
   return <DetailContent ticker={t} stock={stock} name={company[t].name} sector={company[t].sector}
     item={item} period={period} side={side} kind={kind} events={events} notice={notice}
-    stage2={current.stage2?.rows[t]} stage2Status={current.stage2Status} stage2Count={current.stage2?.rsCount}
+    stageFirst={context==='stage2'} stage2={current.stage2?.rows[t]} stage2Status={current.stage2Status} stage2Count={current.stage2?.rsCount}
     theme={kind==='themes'?<ThemePosition ticker={t} period={period} side={side}/>:null}/>
 }
 
-function Stage2Inputs({row,status,count}) {
-  if(!row && !status)return null
-  const price=n=>Number.isFinite(n)?'$'+usd(n):'―'
-  const labels={history_short:'履歴不足',stale:'株価の更新待ち',invalid:'データを確認できません'}
-  return <section className="stage2-inputs">
-    <h3>ステージ2用の指標</h3>
-    {!row?<p className="hint">{status==='pending'?'次回の日次集計待ちです。':'指標を確認できません。'}</p>:<>
-      {row.status!=='ready' && <p className="hint">{labels[row.status]||'判定不可'}</p>}
-      <div className="stage2-grid">
-        {[['50日線',price(row.sma50)],['150日線',price(row.sma150)],['200日線',price(row.sma200)],
-          ['20営業日前の200日線',price(row.sma200_20d_ago)],['200日線の20日変化',percent(row.sma200_slope_pct)],
-          ['52週高値',price(row.high52)],['52週安値',price(row.low52)],
-          ['独自RS',Number.isFinite(row.rs_rating)?row.rs_rating.toFixed(1)+' / 99':'―'],
-          ['RS算出対象',count+'銘柄']].map(([label,value])=>
-          <div key={label}><small>{label}</small><b>{value}</b></div>)}
-      </div>
-      <p className="subnote">基準日 {row.asOf||'―'}。52週高安は終値ベース、RSは履歴が十分な日次対象の1年騰落率順位です。</p>
-    </>}
-  </section>
-}
-
-export function DetailContent({ticker:t,stock,name,sector,item,period='1d',side='top',kind='stocks',events,theme,notice,signalStatus,stage2,stage2Status,stage2Count}) {
+export function DetailContent({ticker:t,stock,name,sector,item,period='1d',side='top',kind='stocks',events,theme,notice,signalStatus,stage2,stage2Status,stage2Count,reference=false,stageFirst=false}) {
+  const indicators=<Stage2Inputs row={stage2} status={stage2Status} count={stage2Count} price={stock.price} reference={reference}/>
   const max=Math.max(1,...Object.values(stock.returns).filter(Number.isFinite).map(Math.abs))
   return <>
     <p className="info-line">{name}　/　{sector||'業種未登録'}</p>
     <StarControl ticker={t}/>
     <div className="detail-price">${usd(stock.price)}<span className={tone(stock.returns['1d'])}>{percent(stock.returns['1d'])} <small>前日比</small></span></div>
+    {stageFirst && indicators}
     {theme}
     {notice}
     {item && <div className="comparison">
@@ -204,7 +186,7 @@ export function DetailContent({ticker:t,stock,name,sector,item,period='1d',side=
         <strong className={tone(value)}>{percent(value)}</strong></div>
     })}</div>
     <div className="facts"><span>RSI <b>{stock.rsi?.toFixed(1) ?? '―'}</b></span><span>相対出来高 <b>{Number.isFinite(stock.rvol)?stock.rvol.toFixed(1):'―'}倍</b></span></div>
-    <Stage2Inputs row={stage2} status={stage2Status} count={stage2Count}/>
+    {!stageFirst && indicators}
     <h3>売買シグナル</h3>
     {events.length ? events.map(e=><div key={e.key} className={'reason '+groups[e.key][2]}><b>{groups[e.key][0]}</b>{e.Reason}</div>):<p className="hint">{signalStatus||'この日のシグナルはありません。'}</p>}
   </>
