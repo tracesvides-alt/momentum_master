@@ -48,6 +48,16 @@ export function technical(bars) {
   const base=prior??first?.open
   result.returns={'1d':ret(2),'5d':ret(5),'1mo':ret(21),'3mo':ret(63),'6mo':ret(126),
     YTD:base>0?(price/base-1)*100:null,'1y':ret(252)}
+  // Derive private inputs from the existing adjusted series. No extra provider request.
+  const end=Date.parse(bars.at(-1).day)
+  const full=closes.length>=245 && end-Date.parse(bars[0].day)>=357*86400000
+  const lastYear=bars.filter(b=>Date.parse(b.day)>=end-364*86400000).map(b=>b.close)
+  const past=sma(closes.slice(0,-20),200)
+  result.stageInputs={asOf:bars.at(-1).day,status:full?'ready':'history_short',
+    sma50:result.ma50,sma150:sma(closes,150),sma200:result.ma200,sma200_20d_ago:past,
+    sma200_slope_pct:past?(result.ma200/past-1)*100:null,
+    high52:full?Math.max(...lastYear):null,low52:full?Math.min(...lastYear):null,
+    return_1y:full?ret(Math.min(252,closes.length)):null}
   result.previousChange=closes.length>=3?(closes.at(-2)/closes.at(-3)-1)*100:null
   result.rsi=Number.isFinite(row.rsi)?row.rsi:null
   result.rvol=Number.isFinite(row.vol)?row.vol:null

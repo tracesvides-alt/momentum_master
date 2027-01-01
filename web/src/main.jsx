@@ -1,6 +1,7 @@
 import React, {useEffect, useRef, useState} from 'react'
 import {createRoot} from 'react-dom/client'
-import {House,ListOrdered,Activity,Star,Settings2,Moon,Sun,Monitor,Smartphone,ChevronRight,X,Download,Check,Info,LockKeyhole,ChevronDown} from 'lucide-react'
+import {House,ListOrdered,Activity,ScanLine,Star,Settings2,Moon,Sun,Monitor,Smartphone,ChevronRight,X,Download,Check,Info,LockKeyhole,ChevronDown} from 'lucide-react'
+import {StageScreen} from './Stage2.jsx'
 import {MyStocks,Backups} from './MyStocks.jsx'
 import {Collection} from './Collection.jsx'
 import {PrivateDetail} from './PrivateAnalysis.jsx'
@@ -10,10 +11,10 @@ import {Market,Connection,useAccess,UpdateNotice,canLogin} from './Access.jsx'
 import '@fontsource-variable/dm-sans'
 import './theme.css'
 
-const nav = [['home','ホーム',House],['rank','ランキング',ListOrdered],['signals','シグナル',Activity],['favorites','マイ銘柄',Star]]
+const nav = [['home','ホーム',House],['rank','ランキング',ListOrdered],['signals','シグナル',Activity],['analysis','銘柄分析',ScanLine],['favorites','マイ銘柄',Star]]
 const media = matchMedia('(prefers-color-scheme: dark)')
 const standalone = matchMedia('(display-mode: standalone)')
-const views = {home:'ホーム', rank:'ランキング', signals:'シグナル', favorites:'マイ銘柄'}
+const views = {home:'ホーム', rank:'ランキング', signals:'シグナル', analysis:'銘柄分析', favorites:'マイ銘柄'}
 const defaultRoute = {page:'home', kind:'stocks', period:'1d', side:'top', group:'Buy_Breakout', overlay:null}
 const saved = history.state?.page in views ? {...history.state,overlay:null} : defaultRoute
 history.replaceState(saved,'')
@@ -158,6 +159,7 @@ function App() {
       </div>}
       {page==='rank' && <RankScreen period={period} side={side} kind={kind} change={replace} detail={show}/>}
       {page==='signals' && <SignalScreen group={group} choose={pick} detail={show}/>}
+      {page==='analysis' && <StageScreen detail={show}/>}
       {page==='favorites' && <MyStocks detail={show} history={()=>show('backups')} openSettings={()=>show('settings')}
         goRank={()=>push({page:'rank',kind:'stocks',period:'1d',side:'top'})}/>}
       </React.Fragment>}

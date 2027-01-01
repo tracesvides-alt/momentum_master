@@ -125,3 +125,8 @@ const sampleStage2Rows=Object.fromEntries(sampleAnnual.map(([ticker,s],i)=>{
 }))
 current.stage2={date:current.trading_date,universeCount:sampleAnnual.length,rsCount:sampleAnnual.length,rows:sampleStage2Rows}
 current.stage2Status='ready'
+current.stage2.previousDate=before.trading_date
+for(const [symbol,row] of Object.entries(sampleStage2Rows)){
+  if(symbol==='FBRQ')continue
+  row.previousChecks=[symbol!=='AERX',true,true,true,row.rs_rating>=90 && symbol!=='MNIX']
+}

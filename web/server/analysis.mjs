@@ -14,7 +14,7 @@ export function analysisService({market=makeReader({initial}),collection=private
   async function load(){
     const response=await read(path,{...options(),useCache:false,headers:{'accept-encoding':'identity','cache-control':'no-cache'}})
     if(response===null)return {items:{}}
-    if(response.statusCode!==200 || !response.blob.etag || response.blob.size>160000)throw Error('Cache unavailable')
+    if(response.statusCode!==200 || !response.blob.etag || response.blob.size>320000)throw Error('Cache unavailable')
     const {plaintext,protectedHeader}=await compactDecrypt(await new Response(response.stream).text(),
       base64url.decode(key),{keyManagementAlgorithms:['dir'],contentEncryptionAlgorithms:['A256GCM']})
     if(protectedHeader.typ!==type)throw Error('Unexpected payload')
@@ -40,7 +40,7 @@ export function analysisService({market=makeReader({initial}),collection=private
     }
     for(const t of missing){
       const old=cache.items[t]
-      if(cache.date===date && cache.generation===current.generation_id && old && old.source!=='daily' && (!['ready','short'].includes(old.status)||old.returns) && (old.status!=='failed'||clock()-old.at<300000))items[t]=old
+      if(cache.schema===3 && cache.date===date && cache.generation===current.generation_id && old && old.source!=='daily' && (!['ready','short'].includes(old.status)||old.returns) && (old.status!=='failed'||clock()-old.at<300000))items[t]=old
       else queue.push(t)
     }
     const batch=queue.slice(0,scheduled?100:4)
@@ -63,10 +63,10 @@ export function analysisService({market=makeReader({initial}),collection=private
       result.industry=typeof industry==='string'?industry.slice(0,60):null
     }
     if(index || cache.date!==date || cache.generation!==current.generation_id ||
-      cache.version!==list.version || cache.schema!==2 || Object.keys(cache.items).some(t=>!list.items.includes(t))){
+      cache.version!==list.version || cache.schema!==3 || Object.keys(cache.items).some(t=>!list.items.includes(t))){
       // Never persist results against a list edited during a slow fetch.
       if((await collection()).body.version!==list.version)throw Error('List changed')
-      const bytes=new TextEncoder().encode(JSON.stringify({schema:2,date,generation:current.generation_id,version:list.version,items}))
+      const bytes=new TextEncoder().encode(JSON.stringify({schema:3,date,generation:current.generation_id,version:list.version,items}))
       const encrypted=await new CompactEncrypt(bytes).setProtectedHeader({alg:'dir',enc:'A256GCM',typ:type})
         .encrypt(base64url.decode(key))
       await write(path,encrypted,{...options(),addRandomSuffix:false,contentType:'application/octet-stream',

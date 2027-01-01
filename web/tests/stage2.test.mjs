@@ -41,3 +41,68 @@ test('履歴不足と古いデータはRSの母集団に含めない',()=>{
   Object.assign(data.rows.C,{status:'stale',as_of:'2026-12-30'})
   assert.equal(readStage2(JSON.stringify(data),csv,day,stocks),null)
 })
+
+import {stageChecks,stageResult,stageList,referenceInputs} from '../src/stage2.mjs'
+import {attachPrevious} from '../server/stage2.mjs'
+import {technical} from '../server/technical.mjs'
+
+const today='2027-01-04',prior='2026-12-31'
+const inputs={status:'ready',asOf:today,sma50:110,sma150:100,sma200:90,sma200_20d_ago:89,
+  low52:90,high52:160,rs_rating:90}
+const session={trading_date:today,previous_trading_date:prior,schema_version:1,stage2:{date:today,previousDate:prior}}
+const ok=[true,true,true,true,true]
+test('5条件は未丸め値を使い、移動平均は厳密な大小、52週高安とRSは閾値を含む',()=>{
+  assert.deepEqual(stageChecks(120,inputs,today),ok)
+  assert.deepEqual(stageChecks(130,{...inputs,low52:100},today),ok)
+  for(const [patch,index] of [[{sma50:120},0],[{sma150:110},0],[{sma200:100},0],
+    [{sma200_20d_ago:90},1],[{low52:92.31},2],[{high52:160.001},3],[{rs_rating:89.9999},4]]){
+    const expected=ok.slice()
+    expected[index]=false
+    assert.deepEqual(stageChecks(120,{...inputs,...patch},today),expected)
+  }
+  for(const key of ['sma50','sma150','sma200','sma200_20d_ago','low52','high52','rs_rating']){
+    assert.equal(stageChecks(120,{...inputs,[key]:null},today),null)
+  }
+})
+test('年末年始をまたいだ新規・継続・比較不可を区別し、同日再実行で結果は変わらない',()=>{
+  const symbols=['NEW','HELD','INITIAL','SHORT','SPLIT','OUT','MISSING']
+  const rows=Object.fromEntries(symbols.map(t=>[t,{...inputs}]))
+  rows.OUT.rs_rating=89
+  rows.MISSING.status='history_short'
+  const current={...session,stocks:Object.fromEntries(symbols.map(t=>[t,{price:120}])),stage2:{date:today,rows}}
+  const before={schema_version:1,trading_date:prior,comparable:symbols.filter(t=>t!=='SPLIT')}
+  const old={date:prior,rows:Object.fromEntries(symbols.map(t=>[t,{...inputs,asOf:prior}]))}
+  old.rows.NEW.rs_rating=89.9
+  old.rows.SHORT.status='history_short'
+  delete old.rows.INITIAL
+  const state=t=>stageResult(120,rows[t],current).state
+  assert.equal(state('HELD'),'unknown')
+  attachPrevious(current,before,{...old,date:today},current.stocks)
+  assert.equal(state('NEW'),'unknown')
+  for(let i=0;i<2;i++){
+    attachPrevious(current,before,old,current.stocks)
+    assert.deepEqual(symbols.map(state),['new','continuing','unknown','unknown','unknown','outside','short'])
+    assert.equal(stageList(current).rows.length,5)
+    assert.equal(stageList(current).unavailable,1)
+  }
+  for(const previousDate of [today,'2026-12-30',null]){
+    assert.equal(stageResult(120,rows.NEW,{...session,stage2:{previousDate}}).state,'unknown')
+  }
+  for(const status of ['invalid','stale','history_short']){
+    assert.equal(stageResult(120,{...inputs,status},session).checks,undefined)
+  }
+})
+test('非公開の参考RSは本人用1銘柄だけを仮に加え、日次の順位を変えない',()=>{
+  const bars=Array.from({length:261},(_,i)=>({
+    day:new Date(Date.parse(today)-(260-i)*1.4*86400000).toISOString().slice(0,10),
+    open:100+i,high:101+i,low:99+i,close:100+i,volume:1000}))
+  const raw=technical(bars).stageInputs
+  assert.equal(raw.sma150,285.5)
+  assert.equal(raw.sma200_20d_ago,240.5)
+  assert.equal(technical(bars.slice(-200)).stageInputs.status,'history_short')
+  const market={date:today,rsCount:2,rows:{A:{status:'ready',return_1y:raw.return_1y},B:{status:'ready',return_1y:0}}}
+  const original=structuredClone(market)
+  assert.equal(referenceInputs(raw,market).rs_rating,82.5)
+  assert.equal(referenceInputs(raw,{...market,date:prior}),null)
+  assert.deepEqual(market,original)
+})
