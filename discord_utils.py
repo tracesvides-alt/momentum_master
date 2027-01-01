@@ -46,9 +46,10 @@ def send_discord_alert(title, description, color=0x1DA1F2, fields=None, footer_t
         response = requests.post(
             DISCORD_WEBHOOK_URL_SECRET,
             json=payload,
-            headers={"Content-Type": "application/json"}
+            headers={"Content-Type": "application/json"},
+            timeout=(5, 20),
         )
         response.raise_for_status()
         return True, "Success"
-    except Exception as e:
-        return False, str(e)
+    except requests.exceptions.RequestException:
+        return False, "Discord request failed"
