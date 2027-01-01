@@ -56,11 +56,13 @@ test('同じ世代の銘柄・指標を結合し、同率の順位変動を作�
   assert.equal(current.indices['^GSPC'].points.length,3)
   assert.equal(company.T1.summary,undefined)
   assert.equal(current.stocks.T1.rsi,null)
+  assert.equal(current.stage2,null)
+  assert.equal(current.stage2Status,'pending')
   assert.deepEqual(current.persistence.dates,['2026-12-29','2026-12-30','2026-12-31'])
   assert.equal(current.persistence.periods['1d'].length,0)
   assert.equal(ranking(current,before,'5d','top')[0].delta,null)
   assert.ok(calls.every(url=>url.startsWith('https://api.github.com/') ||
-    /\/[a-f0-9]{40}\/data\/(last_updated\.txt|indices_cache\.json|momentum_cache\.csv|daily_signals_cache\.json|metadata_cache\.json)$/.test(url)))
+    /\/[a-f0-9]{40}\/data\/(last_updated\.txt|indices_cache\.json|momentum_cache\.csv|daily_signals_cache\.json|metadata_cache\.json|stage2_indicators\.json)$/.test(url)))
 })
 
 test('件数不足・重複・欠損・非数値の拒否と上位のみの短期間フィルター',()=>{

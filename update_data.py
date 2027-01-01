@@ -376,6 +376,13 @@ def main():
             f.write(datetime.now(JST).strftime("%Y-%m-%d %H:%M:%S"))
         print(f"Saved {txt_path}")
 
+        # Optional Stage 2 inputs use the same bars without changing legacy rankings.
+        try:
+            from stage2_indicators import export_safely
+            export_safely(df_metrics, history_dict, index_sessions, csv_path)
+        except Exception:
+            print("::warning::Stage 2 export unavailable.")
+
         export_mobile_snapshot(csv_path, history_dict, candidates, daily_signals_clean,
                                indices_data, index_sessions)
             

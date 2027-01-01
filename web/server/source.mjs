@@ -1,10 +1,11 @@
 import {assemble,readDay,readStocks} from './market.mjs'
 import {latestClose} from './sessions.mjs'
+import {readStage2} from './stage2.mjs'
 
 const repo='tracesvides-alt/momentum_master'
 const history='https://api.github.com/repos/'+repo+'/commits?sha=main&path=data%2Flast_updated.txt&per_page=8'
 const limits={'last_updated.txt':100,'indices_cache.json':32000,'momentum_cache.csv':1800000,
-  'daily_signals_cache.json':1000000,'metadata_cache.json':2500000}
+  'daily_signals_cache.json':1000000,'metadata_cache.json':2500000,'stage2_indicators.json':1500000}
 
 async function read(url,limit,fetcher,signal) {
   const response=await fetcher(url,{signal,redirect:'error',cache:'no-store',headers:{'User-Agent':'momentum-master-reader'}})
@@ -43,14 +44,17 @@ export async function download({fetcher=fetch,now=Date.now(),known=null}={}) {
     const previousPrior=prior && older.find(v=>v.trading_date===prior.previous_trading_date)
     const id=current.generation_id
     try {
-      const [csv,signals,metadata,before,previousBefore]=await Promise.all([
-        file(id,'momentum_cache.csv').then(readStocks),file(id,'daily_signals_cache.json').then(JSON.parse),
+      const [csv,signals,metadata,before,previousBefore,stage2Raw]=await Promise.all([
+        file(id,'momentum_cache.csv').then(text=>({...readStocks(text),text})),file(id,'daily_signals_cache.json').then(JSON.parse),
         file(id,'metadata_cache.json').then(JSON.parse).catch(()=>null),
         prior?file(prior.generation_id,'momentum_cache.csv').then(readStocks).catch(()=>null):null,
-        previousPrior?file(previousPrior.generation_id,'momentum_cache.csv').then(readStocks).catch(()=>null):null
+        previousPrior?file(previousPrior.generation_id,'momentum_cache.csv').then(readStocks).catch(()=>null):null,
+        file(id,'stage2_indicators.json').catch(()=>null)
       ])
       if(before && Object.keys(csv.stocks).length < 0.9*Object.keys(before.stocks).length)throw Error('Coverage drop')
       const data=assemble([current,...older],csv,signals,metadata,before,previousBefore)
+      data.current.stage2=stage2Raw?readStage2(stage2Raw,csv.text,current,csv.stocks):null
+      data.current.stage2Status=data.current.stage2?'ready':stage2Raw?'invalid':'pending'
       return {...data,failed:i>0,missingNames:!metadata}
     }catch { /* Try the preceding complete generation, never a mixture. */ }
   }
