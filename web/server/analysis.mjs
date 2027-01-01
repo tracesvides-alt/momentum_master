@@ -30,7 +30,7 @@ export function analysisService({market=makeReader({initial}),collection=private
     const items={},queue=[]
     for(const t of missing){
       const old=cache.items[t]
-      if(cache.date===date && cache.generation===current.generation_id && old && (old.status!=='failed'||clock()-old.at<300000))items[t]=old
+      if(cache.date===date && cache.generation===current.generation_id && old && (!['ready','short'].includes(old.status)||old.returns) && (old.status!=='failed'||clock()-old.at<300000))items[t]=old
       else queue.push(t)
     }
     const batch=queue.slice(0,scheduled?100:4)

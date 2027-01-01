@@ -129,14 +129,20 @@ export function StockDetail({ticker:t,period,side,kind}) {
   const stock=current.stocks[t]
   if(!stock)return <Empty>この集計に該当する銘柄はありません。</Empty>
   const item=kind==='themes'?null:ranking(current,before,period,side).find(r=>r.ticker===t)
-  const values=Object.values(stock.returns)
-  const max=Math.max(1,...values.map(Math.abs))
   const events=Object.entries(current.signals).flatMap(([key,items])=>items.filter(v=>v.Ticker===t).map(v=>({...v,key})))
+  return <DetailContent ticker={t} stock={stock} name={company[t].name} sector={company[t].sector}
+    item={item} period={period} side={side} kind={kind} events={events}
+    theme={kind==='themes'?<ThemePosition ticker={t} period={period} side={side}/>:null}/>
+}
+
+export function DetailContent({ticker:t,stock,name,sector,item,period='1d',side='top',kind='stocks',events,theme,notice,signalStatus}) {
+  const max=Math.max(1,...Object.values(stock.returns).filter(Number.isFinite).map(Math.abs))
   return <>
-    <p className="info-line">{company[t].name}　/　{company[t].sector}</p>
+    <p className="info-line">{name}　/　{sector||'業種未登録'}</p>
     <StarControl ticker={t}/>
     <div className="detail-price">${usd(stock.price)}<span className={tone(stock.returns['1d'])}>{percent(stock.returns['1d'])} <small>前日比</small></span></div>
-    {kind==='themes' && <ThemePosition ticker={t} period={period} side={side}/>}
+    {theme}
+    {notice}
     {item && <div className="comparison">
       <div><small>{kind==='sectors'?'全体の':''}{periods[period]}・{side==='top'?'上位':'下位'}順位</small><b>{item.old ? item.old+'位 → ':''}{item.rank}位</b></div>
       <div><small>前営業日からの変化</small><b className={tone(item.delta)}>{item.delta==null?'比較不可':item.delta===0?'変化なし':Math.abs(item.delta)+(item.delta>0?'位上昇':'位下降')}</b></div>
@@ -145,11 +151,11 @@ export function StockDetail({ticker:t,period,side,kind}) {
     <h3>期間別の騰落率</h3>
     <div className="bars">{Object.entries(periods).map(([p,label])=>{
       const value=stock.returns[p]
-      return <div key={p}><span>{label}</span><div className="track"><i className={tone(value)} style={{width:Math.abs(value)/max*50+'%',left:(value<0?50+value/max*50:50)+'%'}}/></div>
+      return <div key={p}><span>{label}</span><div className="track"><i className={tone(value)} style={{width:(Number.isFinite(value)?Math.abs(value)/max*50:0)+'%',left:(value<0?50+value/max*50:50)+'%'}}/></div>
         <strong className={tone(value)}>{percent(value)}</strong></div>
     })}</div>
-    <div className="facts"><span>RSI <b>{stock.rsi?.toFixed(1) ?? '―'}</b></span><span>相対出来高 <b>{stock.rvol.toFixed(1)}倍</b></span></div>
+    <div className="facts"><span>RSI <b>{stock.rsi?.toFixed(1) ?? '―'}</b></span><span>相対出来高 <b>{Number.isFinite(stock.rvol)?stock.rvol.toFixed(1):'―'}倍</b></span></div>
     <h3>売買シグナル</h3>
-    {events.length ? events.map(e=><div key={e.key} className={'reason '+groups[e.key][2]}><b>{groups[e.key][0]}</b>{e.Reason}</div>):<p className="hint">この日のシグナルはありません。</p>}
+    {events.length ? events.map(e=><div key={e.key} className={'reason '+groups[e.key][2]}><b>{groups[e.key][0]}</b>{e.Reason}</div>):<p className="hint">{signalStatus||'この日のシグナルはありません。'}</p>}
   </>
 }

@@ -32,3 +32,18 @@ export function signalList(data, group, candidatesOnly = false) {
   const byTicker = new Map(rows.map(r => [r.Ticker, r]))
   return data.reversal_candidates.map(t => byTicker.get(t)).filter(Boolean)
 }
+
+export function referenceRank(data,current,before){
+  const change=data.returns?.['1d']
+  if(!Number.isFinite(change))return null
+  function position(value,changes){
+    if(!Number.isFinite(value) || !changes)return null
+    const values=Object.values(changes).filter(Number.isFinite)
+    if(!values.length || values.some(v=>Math.abs(v-value)<1e-9))return null
+    return 1+values.filter(v=>v>value).length
+  }
+  const rank=position(change,Object.fromEntries(Object.entries(current.stocks).map(([t,s])=>[t,s.returns['1d']])))
+  if(rank==null)return null
+  const old=before?.trading_date===current.previous_trading_date?position(data.previousChange,before.changes):null
+  return {rank,old,delta:old==null?null:old-rank}
+}

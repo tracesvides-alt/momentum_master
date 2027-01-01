@@ -3,6 +3,7 @@ import {createRoot} from 'react-dom/client'
 import {House,ListOrdered,Activity,Star,Settings2,Moon,Sun,Monitor,Smartphone,ChevronRight,X,Download,Check,Info,LockKeyhole,ChevronDown} from 'lucide-react'
 import {MyStocks,Backups} from './MyStocks.jsx'
 import {Collection} from './Collection.jsx'
+import {PrivateDetail} from './PrivateAnalysis.jsx'
 import {Hero,Status,IndexList} from './Market.jsx'
 import {HomeRanks,RankScreen,SignalsBar,SignalScreen,StockDetail} from './Lists.jsx'
 import {Market,Connection,useAccess,UpdateNotice,canLogin} from './Access.jsx'
@@ -168,7 +169,7 @@ function App() {
     {overlay && <Sheet title={title} close={close}>
       {overlay==='settings'?<Settings mode={mode} setMode={setMode} access={access} close={close}/>:!available?<p className="hint">データを読み込めません。設定から再試行できます。</p>:overlay==='backups'?<Backups close={close}/>:overlay==='indices'?
         <IndexList index={index} choose={id=>{changeIndex(id);close()}}/>:
-        <StockDetail ticker={overlay} period={page==='rank'?period:'1d'} kind={page==='rank'?kind:'stocks'} side={page==='rank' && kind!=='sectors'?side:'top'}/>}
+        (page==='favorites' && !access.data.current.stocks[overlay])?<PrivateDetail ticker={overlay}/>:<StockDetail ticker={overlay} period={page==='rank'?period:'1d'} kind={page==='rank'?kind:'stocks'} side={page==='rank' && kind!=='sectors'?side:'top'}/>}
     </Sheet>}
     </Collection>
   </Market.Provider>
