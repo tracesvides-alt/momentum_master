@@ -6,7 +6,7 @@ import {download} from '../server/source.mjs'
 // Preview builds have no production credentials and must not contact the source.
 await writeFile('server/initial.mjs','export default null\n')
 if (process.env.VERCEL_ENV==='preview') {
-  if (['BLOB_READ_WRITE_TOKEN','BLOB_STORE_ID','MM_FAVORITES_KEY','MM_SESSION_SECRET','MM_DEVICE_CODE'].some(k=>process.env[k]))
+  if (['CRON_SECRET','MM_PRIVATE_QUOTES','BLOB_READ_WRITE_TOKEN','BLOB_STORE_ID','MM_FAVORITES_KEY','MM_SESSION_SECRET','MM_DEVICE_CODE'].some(k=>process.env[k]))
     throw Error('Production configuration must not be present in Preview')
   console.log('Verified isolated preview')
 }

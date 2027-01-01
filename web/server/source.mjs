@@ -79,3 +79,13 @@ export function makeReader({load=download,clock=Date.now,initial=null}={}) {
     return {...last,late:last.current.trading_date<latestClose(now)}
   }
 }
+
+// Both files are public, generation-pinned and fetched whole. No private symbols in the URL.
+export async function referenceData(id,fetcher=fetch){
+  if(!/^[0-9a-f]{40}$/.test(id))return {}
+  const base='https://raw.githubusercontent.com/'+repo+'/'+id+'/data/'
+  const signal=AbortSignal.timeout(4000)
+  const file=(name,limit)=>read(base+name,limit,fetcher,signal).then(JSON.parse).catch(()=>null)
+  const [earnings,companies]=await Promise.all([file('earnings_cache.json',250000),file('metadata_cache.json',2500000)])
+  return {earnings,companies}
+}
