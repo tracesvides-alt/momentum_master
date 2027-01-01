@@ -369,6 +369,13 @@ def main():
             export_safely(df_metrics, history_dict, index_sessions, csv_path)
         except Exception:
             print("::warning::Stage 2 export unavailable.")
+
+        # Optional market regime inputs, kept separate from legacy rankings.
+        try:
+            from market_regime import export_safely as export_regime
+            export_regime(history_dict, index_sessions, csv_path)
+        except Exception:
+            print("::warning::Market regime export unavailable.")
             
     else:
         print("Data update failed (Empty DataFrame)")
