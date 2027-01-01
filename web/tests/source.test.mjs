@@ -11,7 +11,7 @@ const day='2026-12-31'
 const ranks=(price,n=640)=>['Ticker,Price,RVOL,RSI,'+fields.join(','),
   ...Array.from({length:n},(_,i)=>['T'+i,price,1,'',...fields.map(()=>1)].join(','))].join('\n')
 
-function source({bad=false,skip=false}={}) {
+function source({bad=false,skip=false,skipOlder=false}={}) {
   const items=['2027-01-01','2026-12-31','2026-12-30'].map((d,i)=>({
     sha:String(i).repeat(40),commit:{committer:{date:d+'T01:00:05Z'}}
   }))
@@ -29,7 +29,7 @@ function source({bad=false,skip=false}={}) {
       [k,{name:k,price,error:false,returns:Object.fromEntries(fields.map(p=>[p,1]))}])))
     if(name==='daily_signals_cache.json')return Response.json(!i && bad?{}:Object.fromEntries(Object.keys(groups).map(k=>[k,[]])))
     if(name==='metadata_cache.json')return Response.json({T1:{name:'Example',industry:'Example',summary:'excluded'}})
-    if(name==='momentum_cache.csv')return skip && i===1?new Response(null,{status:404}):new Response(ranks(price))
+    if(name==='momentum_cache.csv')return (skip && i===1)||(skipOlder && i===2)?new Response(null,{status:404}):new Response(ranks(price))
     throw Error('unexpected URL')
   }
   return {fetcher,calls}
@@ -56,6 +56,8 @@ test('同じ世代の銘柄・指標を結合し、同率の順位変動を作�
   assert.equal(current.indices['^GSPC'].points.length,3)
   assert.equal(company.T1.summary,undefined)
   assert.equal(current.stocks.T1.rsi,null)
+  assert.deepEqual(current.persistence.dates,['2026-12-29','2026-12-30','2026-12-31'])
+  assert.equal(current.persistence.periods['1d'].length,0)
   assert.equal(ranking(current,before,'5d','top')[0].delta,null)
   assert.ok(calls.every(url=>url.startsWith('https://api.github.com/') ||
     /\/[a-f0-9]{40}\/data\/(last_updated\.txt|indices_cache\.json|momentum_cache\.csv|daily_signals_cache\.json|metadata_cache\.json)$/.test(url)))
@@ -80,6 +82,9 @@ test('当日が壊れていれば一括で前世代を使い、前日だけが�
   const missing=await download({...source({skip:true}),now})
   assert.equal(missing.before,null)
   assert.ok(!missing.failed)
+  const missingOlder=await download({...source({skipOlder:true}),now})
+  assert.ok(missingOlder.before)
+  assert.equal(missingOlder.current.persistence,null)
   await assert.rejects(download({now,fetcher:async()=>Response.json([{sha:'other'}])}))
 })
 

@@ -1,6 +1,7 @@
 import {universe} from './universe.mjs'
 import {parse} from 'csv-parse/sync'
 import {groups,periods} from '../src/market.mjs'
+import {persistentLeaders} from '../src/persistence.mjs'
 import {latestClose,previous} from './sessions.mjs'
 
 const etfs=new Set(universe.themes.map(v=>v.ticker))
@@ -151,5 +152,7 @@ export function assemble(days,metricsToday,signalsRaw,metadata,prior,older=null)
   })
   const olderDay=priorDay && history.find(v=>v.trading_date===priorDay.previous_trading_date)
   const strength=sectorStrength(day,priorDay,olderDay,stocks,prior,older)
-  return {current:{...day,universe,indices,stocks,rankings,ties,signals,reversal_candidates,sectorStrength:strength},company,before}
+  const persistence=priorDay && olderDay && consecutive(priorDay,day) && consecutive(olderDay,priorDay)
+    ? persistentLeaders(metricsToday,prior,older,[olderDay.trading_date,priorDay.trading_date,day.trading_date]) : null
+  return {current:{...day,universe,indices,stocks,rankings,ties,signals,reversal_candidates,sectorStrength:strength,persistence},company,before}
 }
