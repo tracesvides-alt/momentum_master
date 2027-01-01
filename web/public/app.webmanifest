@@ -1,0 +1,17 @@
+{
+  "id": "/",
+  "name": "Momentum Master",
+  "short_name": "Momentum",
+  "description": "米国株の順位変化と売買シグナル。サンプルデータによる試用版",
+  "lang": "ja",
+  "scope": "/",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0a111b",
+  "theme_color": "#0a111b",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/mask-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

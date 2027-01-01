@@ -1,0 +1,163 @@
+import React, {useEffect, useRef, useState} from 'react'
+import {createRoot} from 'react-dom/client'
+import {House,ListOrdered,Activity,Settings2,Moon,Sun,Monitor,Smartphone,ChevronRight,X,WifiOff,Download,Check,Info} from 'lucide-react'
+import {Hero,Status,IndexList} from './Market.jsx'
+import {HomeRanks,RankScreen,SignalsBar,SignalScreen,StockDetail} from './Lists.jsx'
+import {current} from './demo.mjs'
+import '@fontsource-variable/dm-sans'
+import './theme.css'
+
+const nav = [['home','ホーム',House],['rank','ランキング',ListOrdered],['signals','シグナル',Activity]]
+const media = matchMedia('(prefers-color-scheme: dark)')
+const standalone = matchMedia('(display-mode: standalone)')
+const views = {home:'ホーム', rank:'ランキング', signals:'シグナル'}
+const defaultRoute = {page:'home', period:'1d', side:'top', group:'Buy_Breakout', overlay:null}
+const saved = history.state?.page in views ? {...history.state,overlay:null} : defaultRoute
+history.replaceState(saved,'')
+history.scrollRestoration='manual'
+let pendingPrompt
+window.addEventListener('beforeinstallprompt',e=>{
+  e.preventDefault()
+  pendingPrompt=e
+  window.dispatchEvent(new Event('installready'))
+})
+function readMode() {
+  try {const m = localStorage.getItem('mm-mode'); if(['dark','light','auto'].includes(m))return m} catch {}
+  return 'auto'
+}
+
+function Sheet({title,close,children}) {
+  const dialog=useRef()
+  useEffect(()=>{
+    const el=dialog.current
+    el.showModal()
+    document.documentElement.classList.add('modal-open')
+    return ()=>{el.close();document.documentElement.classList.remove('modal-open')}
+  },[])
+  return <dialog ref={dialog} aria-labelledby="dialog-label" onCancel={e=>{e.preventDefault();close()}}
+    onClick={e=>{if(e.target===dialog.current)close()}}>
+    <div className="sheet">
+      <div className="sheet-header"><h2 id="dialog-label">{title}</h2><button className="icon-btn" aria-label="閉じる" onClick={close}><X size={21}/></button></div>
+      {children}
+    </div>
+  </dialog>
+}
+
+function Settings({mode,setMode}) {
+  const [canInstall,update]=useState(!!pendingPrompt)
+  const [installed,done]=useState(standalone.matches)
+  useEffect(()=>{
+    const ready=()=>update(true),finish=()=>done(true)
+    window.addEventListener('installready',ready)
+    window.addEventListener('appinstalled',finish)
+    return ()=>{window.removeEventListener('installready',ready);window.removeEventListener('appinstalled',finish)}
+  },[])
+  async function install() {
+    if (!pendingPrompt) return
+    const p=pendingPrompt
+    pendingPrompt=null
+    update(false)
+    try { await p.prompt(); if ((await p.userChoice).outcome==='accepted') done(true) } catch {}
+  }
+  return <>
+    <h3>表示テーマ</h3>
+    <div className="modes">{[['auto','端末に合わせる',Monitor],['light','ライト',Sun],['dark','ダーク',Moon]].map(([id,label,Icon])=>
+      <button key={id} aria-pressed={mode===id} onClick={()=>setMode(id)}><Icon size={20}/>{label}</button>)}</div>
+    <h3 className="with-icon"><Smartphone size={18}/>ホーム画面から起動</h3>
+    {installed?<p className="hint"><Check size={15}/> アプリとして起動できます。</p>:<>
+      {canInstall && <button className="install" onClick={install}><Download size={17}/>ホーム画面に追加</button>}
+      <p className="hint">Android の Chrome で右上のメニューを開き、「ホーム画面に追加」から「インストール」を選びます。iPhone は Safari の共有メニューから追加できます。</p>
+    </>}
+    <div className="demo-info"><h3 className="with-icon"><Info size={17}/>サンプルデータで試用中</h3>
+      <p>銘柄・価格・順位・シグナルは動作確認用の架空のデータです。実際の株価や投資判断には利用できません。</p>
+      <p>比較日　{current.previous_trading_date} → {current.trading_date}<br/>更新日時　{current.generated_at.slice(0,16).replace('T',' ')}（日本時間）</p>
+    </div>
+  </>
+}
+
+function App() {
+  const [route,setRoute]=useState(saved)
+  const {page,overlay,period,side,group}=route
+  const [mode,setMode]=useState(readMode)
+  const [isDark,dark]=useState(media.matches)
+  const [index,changeIndex]=useState('^GSPC')
+  const [online,connect]=useState(navigator.onLine)
+  const theme=mode==='auto'?(isDark?'dark':'light'):mode
+  useEffect(()=>{
+    const toggle=()=>dark(media.matches)
+    const check=()=>connect(navigator.onLine)
+    const pop=e=>{
+      const next=e.state?.page in views?e.state:defaultRoute
+      setRoute(next)
+      if (!next.overlay) requestAnimationFrame(()=>window.scrollTo(0,next.y??0))
+    }
+    window.addEventListener('popstate',pop)
+    window.addEventListener('offline',check)
+    window.addEventListener('online',check)
+    media.addEventListener('change',toggle)
+    return ()=>{
+      window.removeEventListener('popstate',pop)
+      window.removeEventListener('offline',check)
+      window.removeEventListener('online',check)
+      media.removeEventListener('change',toggle)
+    }
+  },[])
+  useEffect(()=>{
+    document.documentElement.dataset.theme=theme
+    document.querySelector('meta[name="theme-color"]').content=theme==='dark'?'#0a111b':'#f3f6f9'
+    try {localStorage.setItem('mm-mode',mode)} catch {}
+  },[mode,theme])
+  useEffect(()=>{document.title=views[page]+'｜Momentum Master'},[page])
+  function push(patch) {
+    const next={...route,...patch,y:0}
+    history.replaceState({...route,y:window.scrollY},'')
+    history.pushState(next,'')
+    setRoute(next)
+    if(!next.overlay)window.scrollTo(0,0)
+  }
+  function replace(patch) {
+    const next={...route,...patch}
+    setRoute(next)
+    history.replaceState(next,'')
+  }
+  const close=()=>history.back()
+  const show=ticker=>push({overlay:ticker})
+  const pick=id=>page==='signals'?replace({group:id}):push({page:'signals',group:id})
+  const title=overlay==='settings'?'設定':overlay==='indices'?'主要指数・資産':overlay
+  return <>
+    <header><div className="frame topbar">
+      <button className="brand" onClick={()=>page==='home'?window.scrollTo(0,0):push({page:'home'})}><img src="/icon.svg" alt=""/>Momentum Master</button>
+      <div className="head-tools"><button className="demo-badge" onClick={()=>show('settings')}>サンプル</button>
+        <button className="icon-btn" aria-label="設定" onClick={()=>show('settings')}><Settings2 size={21}/></button></div>
+    </div></header>
+    <main className={'frame '+(page!=='home'?'narrow':'')}>
+      {!online && <div role="status" className="offline"><WifiOff size={15}/>オフラインです。保存済みのサンプルを表示しています。</div>}
+      <Status online={online}/>
+      {page==='home' && <div className="home">
+        <div><h1 className="sr">米国市場の概要</h1>
+          <Hero key={index} index={index} open={()=>show('indices')}/>
+          <section><div className="section-title">
+            <h2>売買シグナル</h2><button className="more" onClick={()=>pick('Buy_Breakout')}>一覧を見る<ChevronRight size={16}/></button>
+          </div><SignalsBar choose={pick}/></section>
+        </div>
+        <HomeRanks detail={show} go={()=>push({page:'rank',period:'1d',side:'top'})}/>
+      </div>}
+      {page==='rank' && <RankScreen period={period} side={side} change={(period,side)=>replace({period,side})} detail={show}/>}
+      {page==='signals' && <SignalScreen group={group} choose={pick} detail={show}/>}
+    </main>
+    <nav aria-label="メインメニュー"><div className="frame navbar">{nav.map(([id,label,Icon])=>
+      <button key={id} aria-current={page===id?'page':undefined} onClick={()=>page===id?window.scrollTo(0,0):push({page:id})}>
+        <span><Icon size={21} strokeWidth={2.1}/></span>{label}
+      </button>)}</div></nav>
+    {overlay && <Sheet title={title} close={close}>
+      {overlay==='settings'?<Settings mode={mode} setMode={setMode}/>:overlay==='indices'?
+        <IndexList index={index} choose={id=>{changeIndex(id);close()}}/>:
+        <StockDetail ticker={overlay} period={page==='rank'?period:'1d'} side={page==='rank'?side:'top'}/>}
+    </Sheet>}
+  </>
+}
+
+createRoot(document.getElementById('root')).render(<App/>)
+if ('serviceWorker' in navigator && import.meta.env.PROD) {
+  navigator.serviceWorker.register('/sw.js').catch(()=>console.warn('Offline shell unavailable'))
+}
