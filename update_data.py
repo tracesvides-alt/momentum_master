@@ -240,7 +240,7 @@ def main():
         
         indices_path = "data/indices_cache.json"
         with open(indices_path, "w", encoding='utf-8') as f:
-            json.dump(indices_data, f, ensure_ascii=False, indent=2)
+            json.dump(convert_types(indices_data), f, ensure_ascii=False, indent=2)
         print(f"Saved {indices_path}")
 
         # 6. 決算日データ取得・保存

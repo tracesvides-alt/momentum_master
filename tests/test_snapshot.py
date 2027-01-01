@@ -8,9 +8,9 @@ import os
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
-from types import ModuleType
+from types import ModuleType, SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import pandas as pd
 
@@ -168,6 +168,39 @@ class SnapshotTests(unittest.TestCase):
         self.assertIn("::warning::", output.getvalue())
         self.assertNotIn("PRIVATE_DETAIL", output.getvalue())
         self.assertEqual(file.read_bytes(), before)
+
+    def test_batch_keeps_legacy_outputs_on_index_failure_after_integer_close(self):
+        # Exercise both writers without reading a real pickle or making API calls.
+        days = pd.bdate_range(end="2026-12-30", periods=265, tz="America/New_York")
+        bars = pd.DataFrame({"Close": range(1, 266)}, index=days)
+        quote = SimpleNamespace(history=Mock(return_value=bars), calendar={})
+        fake = {"yfinance": SimpleNamespace(Ticker=Mock(return_value=quote)),
+                "requests": SimpleNamespace(get=Mock(return_value=SimpleNamespace(status_code=503)))}
+        with patch.dict(sys.modules, fake), contextlib.chdir(self.path), \
+                patch("socket.socket.connect", side_effect=AssertionError) as network, \
+                patch("socket.getaddrinfo", side_effect=AssertionError) as dns:
+            import update_data as batch
+            with patch.object(batch, "yf", fake["yfinance"]), \
+                    patch.object(batch, "fetch_metadata_batch", return_value={}), \
+                    patch.object(batch.market_logic, "get_momentum_candidates", return_value=self.candidates), \
+                    patch.object(batch.market_logic, "calculate_momentum_metrics",
+                                 return_value=(self.frame, self.history)), \
+                    patch.object(batch.market_logic, "get_todays_signals", return_value=self.signals), \
+                    contextlib.redirect_stdout(io.StringIO()) as log:
+                batch.main()
+                legacy = Path("data/momentum_cache.csv").read_bytes()
+                indices = json.loads(Path("data/indices_cache.json").read_bytes())
+                self.assertEqual(indices["^GSPC"]["price"], 265)
+                manifest = mobile.DIRECTORY / "latest.json"
+                before = manifest.read_bytes()
+                self.assertEqual(json.loads(before)["current"]["trading_date"], "2026-12-30")
+                quote.history.return_value = bars.iloc[:1]
+                batch.main()
+                self.assertIn("::warning::Mobile snapshot failed", log.getvalue())
+                self.assertEqual(legacy, Path("data/momentum_cache.csv").read_bytes())
+                self.assertEqual(manifest.read_bytes(), before)
+            network.assert_not_called()
+            dns.assert_not_called()
 
 
 if __name__ == "__main__":
