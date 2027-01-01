@@ -75,3 +75,13 @@
 @media (hover:hover) {
   .group-line:hover,.member:hover {background:var(--well)}
 }
+
+.strength-panel {margin:20px 0}
+.strength-panel h3 {margin:0 0 6px}
+.strength-sort {margin:10px 0;max-width:280px}
+.strength-sort button {flex:1}
+.strength-row {display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px}
+.strength-row + .strength-row {border-top:var(--border)}
+.strength-row .name {min-width:0}
+.strength-row .quote {text-align:right;flex-shrink:0}
+.strength-list .hint {padding:12px}

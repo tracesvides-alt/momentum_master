@@ -24,7 +24,7 @@ export async function download({fetcher=fetch,now=Date.now(),known=null}={}) {
   const signal=AbortSignal.timeout(11000)
   const list=JSON.parse(await read(history,160000,fetcher,signal))
   if(!Array.isArray(list) || !list.length || list.length>8 || list.some(r=>!/^[0-9a-f]{40}$/.test(r.sha)))throw Error('Invalid history')
-  if(known?.current.generation_id===list[0].sha && known.before && !known.failed && !known.missingNames)return known
+  if(known?.current.generation_id===list[0].sha && known.before && known.current.sectorStrength && !known.failed && !known.missingNames)return known
   const file=(id,name)=>{
     if(!Object.hasOwn(limits,name) || !/^[0-9a-f]{40}$/.test(id))throw Error('Invalid source')
     return read('https://raw.githubusercontent.com/'+repo+'/'+id+'/data/'+name,limits[name],fetcher,signal)
@@ -40,15 +40,17 @@ export async function download({fetcher=fetch,now=Date.now(),known=null}={}) {
     if(!current)continue
     const older=records.slice(i+1).filter(v=>v && v.generated_at<current.generated_at)
     const prior=older.find(v=>v.trading_date===current.previous_trading_date)
+    const previousPrior=prior && older.find(v=>v.trading_date===prior.previous_trading_date)
     const id=current.generation_id
     try {
-      const [csv,signals,metadata,before]=await Promise.all([
+      const [csv,signals,metadata,before,previousBefore]=await Promise.all([
         file(id,'momentum_cache.csv').then(readStocks),file(id,'daily_signals_cache.json').then(JSON.parse),
         file(id,'metadata_cache.json').then(JSON.parse).catch(()=>null),
-        prior?file(prior.generation_id,'momentum_cache.csv').then(readStocks).catch(()=>null):null
+        prior?file(prior.generation_id,'momentum_cache.csv').then(readStocks).catch(()=>null):null,
+        previousPrior?file(previousPrior.generation_id,'momentum_cache.csv').then(readStocks).catch(()=>null):null
       ])
       if(before && Object.keys(csv.stocks).length < 0.9*Object.keys(before.stocks).length)throw Error('Coverage drop')
-      const data=assemble([current,...older],csv,signals,metadata,before)
+      const data=assemble([current,...older],csv,signals,metadata,before,previousBefore)
       return {...data,failed:i>0,missingNames:!metadata}
     }catch { /* Try the preceding complete generation, never a mixture. */ }
   }

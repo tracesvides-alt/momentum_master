@@ -83,3 +83,26 @@ test('CSVのテーマETFでは定義済みの指標だけを表示する',()=>{
   assert.deepEqual(markerLabels(stocks[symbol]),['上昇基調','RSI 70超','52週高値圏'])
   assert.deepEqual(markerLabels(stocks.T1),[])
 })
+
+import {sectorStrength} from '../server/market.mjs'
+
+test('5取引日の同一構成銘柄と指数を比較し、欠損・非連続は除外する',()=>{
+  const day=(date,previous,price,one,five)=>({trading_date:date,previous_trading_date:previous,
+    indices:Object.fromEntries(['^GSPC','^NDX','^DJI','^RUT'].map(k=>[k,{price,returns:{'1d':one,'5d':five}}]))})
+  const d=day('2026-12-31','2026-12-30',121,10,4)
+  const p=day('2026-12-30','2026-12-29',110,10,3)
+  const o=day('2026-12-29','2026-12-28',100,0,2)
+  const stocks=price=>({stocks:Object.fromEntries(['AMD','QCOM','ARM'].map(t=>[t,{price,returns:{'1d':10,'5d':5}}]))})
+  const today=stocks(121),prior=stocks(110),older=stocks(100)
+  older.stocks.ARM.price=50
+  const result=sectorStrength(d,p,o,today.stocks,prior,older)
+  const row=result.rows.find(r=>r.name==='半導体・AIコンピュート')
+  assert.equal(row.count,2)
+  assert.ok(Math.abs(row.change-11.5)<1e-8)
+  assert.ok(Math.abs(row.previous-12.5)<1e-8)
+  assert.ok(Math.abs(row.delta+1)<1e-8)
+  assert.equal(sectorStrength(d,p,null,today.stocks,prior,older),null)
+  assert.equal(sectorStrength({...d,previous_trading_date:'2026-12-28'},p,o,today.stocks,prior,older),null)
+  delete prior.stocks.QCOM
+  assert.equal(sectorStrength(d,p,o,today.stocks,prior,older).rows[0].delta,null)
+})
