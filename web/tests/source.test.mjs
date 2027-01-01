@@ -31,6 +31,7 @@ function source({bad=false,skip=false,skipOlder=false}={}) {
     if(name==='metadata_cache.json')return Response.json({T1:{name:'Example',industry:'Example',summary:'excluded'}})
     if(name==='momentum_cache.csv')return (skip && i===1)||(skipOlder && i===2)?new Response(null,{status:404}):new Response(ranks(price))
     if(name==='stage2_indicators.json')return new Response(null,{status:404})
+    if(name==='market_regime.json')return new Response(null,{status:404})
     throw Error('unexpected URL')
   }
   return {fetcher,calls}
@@ -59,11 +60,12 @@ test('同じ世代の銘柄・指標を結合し、同率の順位変動を作�
   assert.equal(current.stocks.T1.rsi,null)
   assert.equal(current.stage2,null)
   assert.equal(current.stage2Status,'pending')
+  assert.equal(current.regimeStatus,'pending')
   assert.deepEqual(current.persistence.dates,['2026-12-29','2026-12-30','2026-12-31'])
   assert.equal(current.persistence.periods['1d'].length,0)
   assert.equal(ranking(current,before,'5d','top')[0].delta,null)
   assert.ok(calls.every(url=>url.startsWith('https://api.github.com/') ||
-    /\/[a-f0-9]{40}\/data\/(last_updated\.txt|indices_cache\.json|momentum_cache\.csv|daily_signals_cache\.json|metadata_cache\.json|stage2_indicators\.json)$/.test(url)))
+    /\/[a-f0-9]{40}\/data\/(last_updated\.txt|indices_cache\.json|momentum_cache\.csv|daily_signals_cache\.json|metadata_cache\.json|stage2_indicators\.json|market_regime\.json)$/.test(url)))
 })
 
 test('件数不足・重複・欠損・非数値の拒否と上位のみの短期間フィルター',()=>{
@@ -137,4 +139,27 @@ test('各営業日のCSVと指標を検証し、前日のハッシュ不一致�
   assert.ok(stageList(later.current).rows.every(r=>r.state==='unknown'))
   assert.deepEqual(later.current.rankings,first.current.rankings)
   assert.deepEqual(later.current.signals,first.current.signals)
+})
+
+test('相場判定を同じ世代に接続し、取得失敗や別世代では中立に置き換えない',async()=>{
+  const {fetcher:base}=source()
+  const csv=ranks(101)
+  let mode='ready'
+  const fetcher=async(url,options)=>{
+    if(url.endsWith('momentum_cache.csv'))return new Response(csv)
+    if(!url.endsWith('market_regime.json'))return base(url,options)
+    const data={schema_version:1,trading_date:day,status:'ready',vix:18,spy:110,sma50:100,sma200:90,
+      csv_sha256:createHash('sha256').update(csv).digest('hex')}
+    if(mode==='unavailable')return Response.json({...data,status:'unavailable',reason:'vix_unavailable'})
+    if(mode==='invalid')return Response.json({...data,csv_sha256:'0'.repeat(64)})
+    return Response.json(data)
+  }
+  assert.equal((await download({fetcher,now})).current.regime.key,'greed')
+  mode='unavailable'
+  assert.equal((await download({fetcher,now})).current.regimeStatus,'unavailable')
+  mode='invalid'
+  const invalid=await download({fetcher,now})
+  assert.equal(invalid.current.regime,null)
+  assert.equal(invalid.current.regimeStatus,'invalid')
+  assert.equal(invalid.failed,false)
 })

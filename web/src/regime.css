@@ -1,0 +1,17 @@
+.regime-panel {padding:15px 16px;margin:14px 0}
+.regime-head {display:flex;align-items:center;justify-content:space-between;gap:8px}
+.regime-head h2 {display:flex;align-items:center;gap:8px;margin:0}
+.regime-head h2 svg {color:var(--accent)}
+.regime-badge {border-radius:20px;padding:5px 11px;font-size:13px;font-weight:700}
+.regime-badge.strong,.regime-badge.positive {color:var(--up);background:color-mix(in srgb,var(--up) 14%,transparent)}
+.regime-badge.neutral {color:var(--ink);background:var(--well)}
+.regime-badge.negative,.regime-badge.severe {color:var(--down);background:color-mix(in srgb,var(--down) 14%,transparent)}
+.regime-date,.regime-help {color:var(--sub);font-size:12px;line-height:1.55}
+.regime-values {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:10px 0}
+.regime-values div {background:var(--well);border-radius:9px;padding:8px 10px}
+.regime-values small,.regime-values b {display:block}
+.regime-values small {font-size:11px;color:var(--sub)}
+.regime-values b {font-size:15px;margin-top:2px}
+.regime-help summary {cursor:pointer;min-height:36px;display:list-item;align-content:center;color:var(--accent)}
+.regime-help ol {padding-left:20px;margin:6px 0}
+.regime-help li {margin:5px 0}
