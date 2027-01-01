@@ -109,7 +109,8 @@ def get_article_summary(url):
 import market_logic
 import importlib
 importlib.reload(market_logic)
-from market_logic import SECTOR_DEFINITIONS, TICKER_TO_SECTOR, STATIC_MOMENTUM_WATCHLIST, THEMATIC_ETFS, get_ai_stock_picks, SECTOR_TO_ETF, MAJOR_INDICES, STATIC_MENU_ITEMS
+from market_logic import SECTOR_DEFINITIONS, TICKER_TO_SECTOR, STATIC_MOMENTUM_WATCHLIST, THEMATIC_ETFS, SECTOR_TO_ETF, MAJOR_INDICES, STATIC_MENU_ITEMS
+import momentum_views as views
 
 # --- Risk Management Helpers ---
 def get_ticker_news(ticker, company_name=None):
@@ -646,137 +647,6 @@ def generate_insights(corr_matrix):
             type_counts[t] = count + 1
             
     return final_insights
-
-# --- Portfolio Logic (New) ---
-def generate_ai_portfolios(df_sorted, corr_matrix, exclude_tickers=None):
-    """
-    Generates 3 Portfolio Models based on momentum & logic.
-    Returns dict: {'Hunter': [...], 'Fortress': [...], 'Bento': [...]}
-    Each item is dict: {Ticker, Price, Weight, LatestReturn}
-    """
-    portfolios = {}
-    
-    # Pre-filter exclusions (Short-term losers)
-    if exclude_tickers:
-        # Filter out excluded tickers from potential candidates
-        pool = df_sorted[~df_sorted['Ticker'].isin(exclude_tickers)].copy()
-    else:
-        pool = df_sorted.copy()
-    
-    # --- Model A: 🐯 The Hunter (Aggressive) ---
-    # Top 5 by 1mo, RVOL > 1.2
-    hunter_pool = pool[pool['RVOL'] > 1.2].copy()
-    hunter_pool = hunter_pool.sort_values(by='1mo', ascending=False).head(5)
-    
-    if len(hunter_pool) < 5:
-        # Fallback: Just top 1mo if not enough RVOL
-        fallback = pool.sort_values(by='1mo', ascending=False).head(5)
-        hunter_pool = fallback 
-        
-    portfolios['Hunter'] = hunter_pool
-    
-    # --- Model B: 🏰 The Fortress (Consistent) ---
-    # 3mo, 6mo, YTD all > 0. Sort by 3mo. Top 8.
-    fortress_pool = pool[
-        (pool['3mo'] > 0) & 
-        (pool['6mo'] > 0) & 
-        (pool['YTD'] > 0)
-    ].copy()
-    fortress_pool = fortress_pool.sort_values(by='3mo', ascending=False).head(8)
-    
-    if len(fortress_pool) < 5:
-         # Fallback: Just top 3mo positive
-         fortress_pool = pool[pool['3mo'] > 0].sort_values(by='3mo', ascending=False).head(8)
-         
-    portfolios['Fortress'] = fortress_pool
-    
-    
-    # --- Model C: 🥗 The Bento Box (Diversified) ---
-    # Pick Top 1 (by 1mo) from each Core Sector
-    # Core Sectors defined in SECTOR_DEFINITIONS keys or simplified logic
-    # Keys mappings based on SECTOR_DEFINITIONS
-    
-    # ... (Bento logic handled in next block, just inserting Sniper before or after? 
-    # Let's insert Sniper BEFORE Bento to keep alphabetical or logic flow)
-    # Actually user asked for "4th portfolio". I'll put it after Bento or before. 
-    # Let's put it as Model D.
-    
-    # --- Model D: 🦅 The Sniper (Precision) ---
-    # Like Hunter, but strictly NO Overheating (RSI < 70).
-    # Ideal entry point: High Momentum + Volume + But not yet Overbought.
-    # Base criteria: RSI < 70 AND 1mo > 0 (Must be rising)
-    
-    # 1. Strict: RVOL > 1.2
-    sniper_pool = pool[
-        (pool['RVOL'] > 1.2) & 
-        (pool['RSI'] < 70) &
-        (pool['1mo'] > 0)
-    ].copy()
-    
-    # 2. Fallback if empty: Relax RVOL
-    if len(sniper_pool) < 3:
-        fallback_pool = pool[
-            (pool['RSI'] < 70) &
-            (pool['1mo'] > 0)
-        ].copy()
-        # Sort by 1mo to get "Strongest among non-overheated"
-        sniper_pool = fallback_pool
-    
-    sniper_pool = sniper_pool.sort_values(by='1mo', ascending=False).head(5)
-    
-    portfolios['Sniper'] = sniper_pool
-
-    # --- Model C: 🥗 The Bento Box (Diversified) ---
-    
-    # 1. Map Tickers to Broad Category
-    # We already have TICKER_TO_SECTOR
-    # Broad Categories:
-    # 1. AI/Semi ("🧠 AI & Semi")
-    # 2. Energy ("⚛️ Energy & Resources")
-    # 3. FinTech/Crypto ("🏦 FinTech & Real Estate")
-    # 4. Space/Defense ("🌌 Space & Defense")
-    # 5. Consumer/Bio ("💊 Consumer & Health", "🚗 Auto & EV")
-    
-    bento_picks = []
-    
-    # Define Target Groups (Regex friendly or exact match)
-    target_groups = [
-        ["AI", "Semi"], 
-        ["Energy", "Resources", "Infra"],
-        ["FinTech", "Crypto"],
-        ["Space", "Defense"],
-        ["Consumer", "Health", "Auto"]
-    ]
-    
-    used_tickers = set()
-    
-    for keywords in target_groups:
-        # Filter df for tickers in this sector
-        candidates = []
-        for t in pool['Ticker']:
-            sec = TICKER_TO_SECTOR.get(t, "")
-            if any(k in sec for k in keywords):
-                candidates.append(t)
-                
-        # Get subset
-        subset = pool[pool['Ticker'].isin(candidates)].sort_values(by='1mo', ascending=False)
-        
-        # Pick best not already satisfying correlation check?
-        # Simplified: Just pick Top 1 for now, correlation check is bonus
-        if not subset.empty:
-            pick = subset.iloc[0]
-            bento_picks.append(pick)
-            used_tickers.add(pick['Ticker'])
-    
-    # Check if we have 5?
-    if len(bento_picks) < 5:
-        # Fill with "Independent" stocks if missing sectors
-        # Find low correlation stocks
-        pass # Keep what we have
-        
-    portfolios['Bento'] = pd.DataFrame(bento_picks)
-    
-    return portfolios
 
 def calculate_simulated_return(portfolio_df, weight_pct=1.0):
     # Virtual Return: Sum of (1mo return * weight)
@@ -1420,62 +1290,8 @@ def render_momentum_master():
         st.error(f"Data for {selected_period} is missing.")
         return
 
-    # Sort Descending
-    df_sorted = df_metrics.sort_values(selected_period, ascending=False)
-
-    # Filter: Market Movers (Dynamic) only for 1d?
-    # NO: User requested to allow Market Movers for all periods, BUT with a "Consistency Filter".
-    # Logic: If selected_period is long (e.g. 1mo), exclude stocks where shorter period return > long period return.
-    # This filters out "Pump & Dump" or recent spikes that aren't consistent with the long term trend.
-    
-    # Hierarchy definition
-    period_hierarchy = ['1d', '5d', '1mo', '3mo', '6mo', '1y']
-    
-    # Dynamic Filter
-    t0 = time.time()
-    if selected_period != '1d' and selected_period in period_hierarchy:
-        # Get index
-        target_idx = period_hierarchy.index(selected_period)
-        
-        # Check all shorter periods
-        shorter_periods = period_hierarchy[:target_idx]
-        
-        # Filter Condition: Keep only if Return(Shorter) <= Return(Target)
-        # We need to apply this to df_sorted.
-        # Note: df_metrics contains all period columns.
-        
-        valid_indices = []
-        for idx, row in df_sorted.iterrows():
-            is_consistent = True
-            target_ret = row[selected_period]
-            
-            # Skip if target is NaN
-            if pd.isna(target_ret):
-                continue
-                
-            for sp in shorter_periods:
-                if sp in row and not pd.isna(row[sp]):
-                    short_ret = row[sp]
-                    # STRICT FILTER: If Short Return > Target Return, it implies momentum is fading or it was a spike.
-                    # User: "1d(100%) > 1m(30%) -> OUT"
-                    # User: "1d(10%) < 1m(30%) -> IN"
-                     
-                    # Tolerance? Let's use strict for now as requested.
-                    if short_ret > target_ret:
-                        is_consistent = False
-                        break
-            
-            if is_consistent:
-                valid_indices.append(idx)
-                
-        df_sorted = df_sorted.loc[valid_indices]
-    
-    # Also, we do NOT filter by STATIC_MOMENTUM_WATCHLIST anymore if it's consistent.
-    # Unless... wait, if it's NOT in static list, it MUST be a market mover.
-    # So we are now allowing Market Movers into the main ranking provided they are consistent.
-    
-    # Take Top 10
-    top_10 = df_sorted.head(10).copy() # Copy to avoid SettingWithCopyWarning
+    df_sorted, laggards = views.rank_stocks(df_metrics, selected_period)
+    top_10 = df_sorted.head(10).copy()
     
     # Enrich with Name, Sector, AI Strategy, AND Earnings
     t0 = time.time()
@@ -1704,10 +1520,7 @@ def render_momentum_master():
 
     
     # --- Part 1.5: Worst 10 Stocks Calculation ---
-    # Take Bottom 10 (Worst Performers) from the ORIGINAL df_metrics (unfiltered)
-    # We do NOT apply the "Consistency Filter" to losers, as we want to see the absolute worst drops.
-    t0 = time.time()
-    bottom_10 = df_metrics.sort_values(selected_period, ascending=True).head(10).copy()
+    bottom_10 = laggards.head(10).copy()
     
     # Enrichment for Bottom 10
     b_names = []
@@ -1793,12 +1606,7 @@ def render_momentum_master():
     with tab_rev:
         st.markdown(f"### 🎣 Reversal Candidates (MACD Golden Cross from Lows)")
         if buy_reversal:
-            # Apply score filter: Score >= 100, or top 10 if fewer than 10 qualify
-            high_score = [s for s in buy_reversal if s.get('BullScore', 0) >= 100]
-            if len(high_score) >= 10:
-                filtered_reversal = high_score  # All with score >= 100
-            else:
-                filtered_reversal = buy_reversal[:10]  # Top 10 by score (already sorted)
+            filtered_reversal = views.reversal_candidates(buy_reversal)
             
             # Convert to DF for display
             rev_tickers = [item['Ticker'] for item in filtered_reversal]
@@ -1859,21 +1667,8 @@ def render_momentum_master():
     # --- ETF Preparation ---
     # st.header("🌍 Global Theme & Sector Analysis") # In Tabs now
     
-    etf_ready = False
-    top_etf = pd.DataFrame()
-    bottom_etf = pd.DataFrame()
-    
-    # 1. Prepare ETF list
-    etf_tickers = list(THEMATIC_ETFS.values())
-    if df_metrics is not None and not df_metrics.empty:
-        df_etf = df_metrics[df_metrics['Ticker'].isin(etf_tickers)].copy()
-        if not df_etf.empty and selected_period in df_etf.columns:
-            ticker_to_theme = {v: k for k, v in THEMATIC_ETFS.items()}
-            df_etf['Theme'] = df_etf['Ticker'].map(ticker_to_theme)
-            df_etf_sorted = df_etf.sort_values(selected_period, ascending=False)
-            top_etf = df_etf_sorted.head(10).copy()
-            bottom_etf = df_etf_sorted.tail(10).sort_values(selected_period, ascending=True).copy()
-            etf_ready = True
+    top_etf, bottom_etf = views.rank_themes(df_metrics, selected_period)
+    etf_ready = not top_etf.empty
 
     # 3. Hottest Themes
     with tab3:
@@ -2357,13 +2152,7 @@ def render_momentum_master():
     with st.expander("投資期間別オススメ銘柄 (詳細)", expanded=True):
         st.caption("短期・中期・長期の各観点からスコアリングし、トップ3銘柄を自動選出します。")
         
-        # Get ETF metrics from the same cache (they are in df_metrics)
-        etf_tickers = list(THEMATIC_ETFS.values())
-        etf_df = df_metrics[df_metrics['Ticker'].isin(etf_tickers)]
-        
-        # Get AI picks (news checker is optional, skip for performance)
-        # Pass the selected regime
-        ai_picks = get_ai_stock_picks(df_metrics, etf_metrics=etf_df, news_checker=None, top_n=3, regime=selected_regime)
+        ai_picks = views.stock_picks(df_metrics, selected_regime)
         
         # Display in 3 columns
         col_short, col_mid, col_long = st.columns(3)
@@ -2733,30 +2522,9 @@ def render_momentum_master():
     # ==========================================
     st.markdown("---")
     
-    # Generate Portfolios Logic (Moved from Top)
-    # Need correlation matrix for Bento Box
-    with st.spinner("Calculating portfolio correlations..."):
-        try:
-             price_history_df = pd.DataFrame(history_dict)
-             corr_matrix = price_history_df.corr()
-             if corr_matrix.empty:
-                 corr_matrix = pd.DataFrame()
-        except Exception as e:
-            corr_matrix = pd.DataFrame()
-
-    # Identify Short-term Losers
-    exclude_list = set()
-    try:
-        if '1d' in df_metrics.columns:
-            worst_1d = df_metrics.sort_values('1d', ascending=True).head(10)['Ticker'].tolist()
-            exclude_list.update(worst_1d)
-        if '5d' in df_metrics.columns:
-            worst_5d = df_metrics.sort_values('5d', ascending=True).head(10)['Ticker'].tolist()
-            exclude_list.update(worst_5d)
-    except:
-        pass 
-
-    ai_portfolios = generate_ai_portfolios(df_sorted, corr_matrix, exclude_tickers=exclude_list)
+    ai_portfolios = views.generate_ai_portfolios(
+        df_sorted, views.portfolio_exclusions(df_metrics)
+    )
     
     with st.expander("🤖 AI Portfolio Builder (Alpha) - クリックして展開", expanded=False):
         st.caption("現在の市場環境（Momentum/Trend/Correlation）に基づき、AIが推奨する3つのポートフォリオ案です。")

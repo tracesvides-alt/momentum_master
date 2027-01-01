@@ -1,0 +1,14 @@
+{
+  "common": {
+    "periods": "6be772b079baad4136063c6dc07b1201453a02bdf5895e41270038f95c2e2c34",
+    "signals": "09b24b1462072e15198069c63c29cc63b3beee4585548b47ac6e23f294a7f909",
+    "reversal_candidates": "ac6d6faa39a349cd58b8c3e88cc2dac9453a76e594ce5897f35aa602c1c9941c"
+  },
+  "picks": {
+    "extreme_greed": "b63cc33384baa049b05839cb19ec90548aa47831d5dc759b8a425a9c52986dac",
+    "greed": "b63cc33384baa049b05839cb19ec90548aa47831d5dc759b8a425a9c52986dac",
+    "neutral": "2cb0e9986bad12878bd9427f6b4b2e37d72c3a6c727a0d17023c44e1b345847b",
+    "fear": "2ea6adba0dd777cfda3b4cf77d67bc46fb1dc94fd90d68e8240c29c7c27ff1a3",
+    "extreme_fear": "e69307616b7c1e97632c67f70f8030b179ac8d5e91d14461ca438befd675f8e2"
+  }
+}

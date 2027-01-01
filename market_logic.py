@@ -1,7 +1,5 @@
-import yfinance as yf
 import pandas as pd
 import numpy as np
-import requests
 from io import StringIO
 import time
 import random
@@ -10,7 +8,6 @@ import re
 from datetime import datetime
 import json
 import os
-from deep_translator import GoogleTranslator
 
 # --- Constants ---
 
@@ -854,6 +851,7 @@ def get_momentum_candidates(mode="hybrid"):
     Performance Optimization: Parallelized scraping.
     Returns: List of unique ticker strings.
     """
+    import requests
     
     # 1. Dynamic Sources (Yahoo Finance)
     sources = [
@@ -911,6 +909,7 @@ def calculate_momentum_metrics(tickers):
     Calculates detailed metrics for the given tickers.
     Optimized for batch processing (offline).
     """
+    import yfinance as yf
     if not tickers:
         return None, None
 
@@ -2005,6 +2004,7 @@ def calculate_market_regime(df_metrics):
     Determines Market Regime based on VIX and SPY Trend.
     Returns: (regime_key, display_label, color_code)
     """
+    import yfinance as yf
     try:
         # 1. Fetch VIX
         vix_ticker = yf.Ticker("^VIX")
@@ -2491,6 +2491,7 @@ def analyze_stock_history(ticker, period="1y"):
     Returns:
         tuple: (DataFrame with signals, dict summary_status)
     """
+    import yfinance as yf
     try:
         # Fetch history with retry logic
         max_retries = 3
@@ -2998,6 +2999,8 @@ def get_ticker_metadata_jp(tickers):
     Returns:
         dict: {ticker: {'name': '銘柄和名', 'sector': 'セクター和名'}}
     """
+    import yfinance as yf
+    from deep_translator import GoogleTranslator
     metadata_path = "data/metadata_cache.json"
     cache = {}
     
