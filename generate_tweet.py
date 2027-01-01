@@ -7,9 +7,10 @@ import pandas as pd
 from datetime import datetime
 import random
 import os
-import requests
-import yfinance as yf
-import json
+import contextlib
+import logging
+
+from watchlist_config import WatchlistError, load_watchlist
 
 # Import sector definitions from market_logic
 from market_logic import SECTOR_DEFINITIONS, TICKER_TO_SECTOR, SECTOR_JP_MAP
@@ -30,6 +31,7 @@ DISCORD_WEBHOOK_URL = os.environ.get('DISCORD_WEBHOOK_URL', '')
 
 def get_major_indices():
     """Fetch 1-day returns for major indices"""
+    import yfinance as yf
     results = []
     
     for ticker, jp_name in MAJOR_INDICES.items():
@@ -43,8 +45,8 @@ def get_major_indices():
                 results.append((jp_name, pct_change))
             else:
                 results.append((jp_name, 0.0))
-        except Exception as e:
-            print(f"Error fetching {ticker}: {e}")
+        except Exception:
+            print("指数の取得に失敗しました")
             results.append((jp_name, 0.0))
     
     return results
@@ -328,6 +330,7 @@ https://momentummaster.streamlit.app/
 
 def post_to_discord(tweet_text):
     """Post the tweet to Discord via webhook"""
+    import requests
     if not DISCORD_WEBHOOK_URL:
         print("⚠️ Discord Webhook URL not set!")
         print("環境変数 DISCORD_WEBHOOK_URL を設定してください")
@@ -353,28 +356,16 @@ def post_to_discord(tweet_text):
         response = requests.post(
             DISCORD_WEBHOOK_URL,
             json=payload,
-            headers={"Content-Type": "application/json"}
+            headers={"Content-Type": "application/json"},
+            timeout=(5, 20),
         )
         response.raise_for_status()
         print("✅ Discord投稿成功！")
         return True
-    except requests.exceptions.RequestException as e:
-        print(f"❌ Discord投稿失敗: {e}")
+    except requests.exceptions.RequestException:
+        # HTTP exceptions can include the entire webhook URL.
+        print("❌ Discord投稿失敗")
         return False
-
-
-def load_watchlist():
-    """Load watchlist from watchlist.json"""
-    try:
-        with open('watchlist.json', 'r') as f:
-            data = json.load(f)
-            return data.get('watchlist', [])
-    except FileNotFoundError:
-        print("⚠️ watchlist.json not found, skipping watchlist analysis")
-        return []
-    except Exception as e:
-        print(f"⚠️ Error loading watchlist: {e}")
-        return []
 
 
 def get_stock_analysis(ticker):
@@ -414,8 +405,7 @@ def get_stock_analysis(ticker):
             'day_return': day_return,
             'week_return': week_return
         }
-    except Exception as e:
-        print(f"⚠️ Error analyzing {ticker}: {e}")
+    except Exception:
         return None
 
 
@@ -496,8 +486,8 @@ def get_signal_stocks_from_history():
     # Get today's signals using market_logic function (same as Streamlit app)
     try:
         daily_signals = market_logic.get_todays_signals(history_dict)
-    except Exception as e:
-        print(f"⚠️ Error getting signals: {e}")
+    except Exception:
+        print("⚠️ Error getting signals")
         return {}
     
     return daily_signals
@@ -669,10 +659,44 @@ def format_signal_alert_message(daily_signals, max_per_type=4):
 
 
 
+def _watchlist_reports():
+    """Build private reports without printing tickers, article text or API errors."""
+    symbols = load_watchlist()
+    analyses = []
+    # This is a single-purpose batch process. Restore all log settings before
+    # posting. Third-party quote libraries may print the requested symbol.
+    disabled = logging.root.manager.disable
+    try:
+        logging.disable(logging.CRITICAL)
+        with open(os.devnull, "w") as sink, contextlib.redirect_stdout(sink), \
+                contextlib.redirect_stderr(sink):
+            for symbol in symbols:
+                result = get_stock_analysis(symbol)
+                if result:
+                    analyses.append(result)
+            reports = [format_watchlist_tweet(analyses)]
+            if datetime.now().weekday() == 5:
+                reports.append(format_weekly_summary(analyses))
+    finally:
+        logging.disable(disabled)
+    print(f"監視銘柄の分析完了 {len(analyses)}/{len(symbols)}件")
+    return [report for report in reports if report]
+
+
+def post_watchlist_reports():
+    try:
+        reports = _watchlist_reports()
+    except WatchlistError as exc:
+        print(f"::warning::監視設定の確認が必要です ({exc})")
+        return
+    except Exception:
+        print("::warning::監視銘柄の分析に失敗しました")
+        return
+    for report in reports:
+        post_to_discord(report)
 
 
 def main():
-
     """Main function to generate tweet"""
     print("Loading cache data...")
     df = load_cache()
@@ -687,74 +711,17 @@ def main():
     
     # Get top movers
     gainers, losers = get_top_movers(df)
-    print(f"\nTop Gainers: {gainers}")
-    print(f"Top Losers: {losers}")
     
     # Get sector performance
     sector_perf = get_sector_performance(df)
-    print(f"\nSector Performance (top 5):\n{sector_perf.head(5)}")
-    print(f"\nSector Performance (bottom 5):\n{sector_perf.tail(5)}")
     
     # Generate market summary tweet
     tweet = format_tweet(gainers, losers, sector_perf, indices)
     
-    print("\n" + "="*50)
-    print("GENERATED TWEET:")
-    print("="*50)
-    print(tweet)
-    print("="*50)
-    print(f"Character count: {len(tweet)}")
-    
-    # Post market summary to Discord
-    print("\n📤 Discordに市場サマリーを投稿中...")
+    print("市場サマリーを投稿します")
     post_to_discord(tweet)
-    
-    # --- Watchlist Analysis ---
-    print("\n📋 ウォッチリスト分析を実行中...")
-    watchlist = load_watchlist()
-    
-    if watchlist:
-        print(f"Watchlist: {watchlist}")
-        watchlist_analyses = []
-        
-        for ticker in watchlist:
-            print(f"  分析中: {ticker}")
-            analysis = get_stock_analysis(ticker)
-            if analysis:
-                watchlist_analyses.append(analysis)
-        
-        if watchlist_analyses:
-            # Format and post watchlist tweet
-            watchlist_tweet = format_watchlist_tweet(watchlist_analyses)
-            if watchlist_tweet:
-                print("\n" + "="*50)
-                print("WATCHLIST TWEET:")
-                print("="*50)
-                print(watchlist_tweet)
-                print("="*50)
-                print(f"Character count: {len(watchlist_tweet)}")
-                
-                print("\n📤 Discordにウォッチリスト分析を投稿中...")
-                post_to_discord(watchlist_tweet)
-            
-            # Check if today is Saturday (5 = Saturday in Python's weekday())
-            today_weekday = datetime.now().weekday()
-            if today_weekday == 5:  # Saturday
-                print("\n📊 土曜日なので週間サマリーを生成中...")
-                weekly_tweet = format_weekly_summary(watchlist_analyses)
-                if weekly_tweet:
-                    print("\n" + "="*50)
-                    print("WEEKLY SUMMARY TWEET:")
-                    print("="*50)
-                    print(weekly_tweet)
-                    print("="*50)
-                    print(f"Character count: {len(weekly_tweet)}")
-                    
-                    print("\n📤 Discordに週間サマリーを投稿中...")
-                    post_to_discord(weekly_tweet)
-    else:
-        print("ウォッチリストが空です。スキップします。")
-    
+    post_watchlist_reports()
+
     # --- Signal Alert ---
     print("\n📊 シグナル発動銘柄を抽出中...")
     daily_signals = get_signal_stocks_from_history()
@@ -762,13 +729,6 @@ def main():
     if daily_signals and any(len(v) > 0 for v in daily_signals.values()):
         signal_message = format_signal_alert_message(daily_signals)
         if signal_message:
-            print("\n" + "="*50)
-            print("SIGNAL ALERT:")
-            print("="*50)
-            print(signal_message)
-            print("="*50)
-            print(f"Character count: {len(signal_message)}")
-            
             print("\n📤 Discordにシグナルアラートを投稿中...")
             post_to_discord(signal_message)
     else:

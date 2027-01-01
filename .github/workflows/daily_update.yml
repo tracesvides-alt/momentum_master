@@ -31,6 +31,7 @@ jobs:
       - name: Generate and post daily tweet
         env:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          MOMENTUM_WATCHLIST_JSON: ${{ secrets.MOMENTUM_WATCHLIST_JSON }}
         run: python generate_tweet.py
 
       - name: Commit and push changes
