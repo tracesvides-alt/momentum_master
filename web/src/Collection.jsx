@@ -85,7 +85,7 @@ export function Collection({access,online,visible,children}) {
   const disabled=!value || busy || blocked || (sync && !online)
   function add(ticker){
     if(disabled)return Promise.resolve(false)
-    return transact({op:'add',version:value.version,ticker})
+    return transact({op:'add',version:state.current.version,ticker})
   }
   function confirm(change,done) {
     if(disabled)return
