@@ -13,6 +13,7 @@ from stage2_indicators import session_date
 NY = ZoneInfo("America/New_York")
 PATH = Path("data/weekly_discovery.json")
 LIMIT, EXTRA, KEEP, PRIORITY = 30, 120, 13, 20
+SCOPE = "outside_daily"
 # Friday closures from the application's US equity calendar (web/server/sessions.mjs).
 CLOSED_FRIDAYS = set("""
 2026-04-03 2026-06-19 2026-07-03 2026-12-25
@@ -251,7 +252,10 @@ def run(history, sessions, metadata, mobile=None, *, now=None, path=PATH,
     friday, day = due
     weeks = read_weeks(path)
     if weeks and weeks[-1]["friday"] >= friday.isoformat():
-        return "already recorded"
+        if weeks[-1]["friday"] != friday.isoformat() or weeks[-1].get("selectionScope") == SCOPE:
+            return "already recorded"
+        # Replace only the current week's old mixed-universe selection.
+        weeks = weeks[:-1]
     index_days = [session_date(d) for d in sessions["^GSPC"][-2:]]
     if len(index_days) != 2 or index_days[-1] != day or len(history) < 636:
         raise ValueError("Incomplete daily generation")
@@ -268,6 +272,8 @@ def run(history, sessions, metadata, mobile=None, *, now=None, path=PATH,
     else:
         stamp, names = listing()
         added, members, stage = {}, {}, {}
+    if mobile is None and len(history) < 1000:
+        raise ValueError("Complete daily universe required for exclusion")
     if abs((date.fromisoformat(stamp) - day).days) > 7:
         raise ValueError("Stale listing date")
 
@@ -302,7 +308,8 @@ def run(history, sessions, metadata, mobile=None, *, now=None, path=PATH,
         counts[status] = counts.get(status, 0) + 1
         if t in daily and status in ("eligible", "illiquid", "short"):
             fresh += 1
-        if item is None:
+        # Daily names already have their own Stage 2 view.
+        if item is None or t in daily:
             continue
         info = members.get(t) or metadata.get(t) or {}
         s = stage.get("rows", {}).get(t, {})
@@ -315,14 +322,15 @@ def run(history, sessions, metadata, mobile=None, *, now=None, path=PATH,
                    "source": "daily" if t in daily else "directory",
                    "name": str(info.get("name") or q.get("shortName") or names[t])[:100],
                    "industry": str(info.get("industry") or q.get("industry") or "")[:80]}
-    if (fresh < len(daily)*0.9 or len(rows) < 200 or
-            (weeks and len(rows) < weeks[-1]["eligible"]*0.7)):
+    previous_count = weeks[-1]["eligible"] if weeks and weeks[-1].get("selectionScope") == SCOPE else 0
+    if (fresh < len(daily)*0.9 or not rows or len(rows) < len(outside)*0.7 or
+            (previous_count and len(rows) < previous_count*0.7)):
         raise ValueError("Insufficient weekly coverage")
     if outside and not any(t in rows for t in outside):
         raise ValueError("External histories unavailable")
     choices = [rows[t] for t in rank(rows)]
     track(choices, weeks, friday, day)
-    record = {"friday": friday.isoformat(), "date": day.isoformat(), "directory": stamp,
+    record = {"selectionScope": SCOPE, "friday": friday.isoformat(), "date": day.isoformat(), "directory": stamp,
               "universe": hashlib.sha256("\n".join(sorted(rows)).encode()).hexdigest(),
               "benchmark": "SPY", "spy21": change(reference[1], 21),
               "listed": len(names), "bulk": len(quotes), "bulkComplete": complete,

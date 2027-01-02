@@ -1,3 +1,4 @@
+# Changing this workflow on main also runs the weekly collection once.
 name: Weekly Discovery
 
 on:
@@ -44,7 +45,8 @@ jobs:
           from datetime import datetime
           from weekly_discovery import read_weeks, PATH, week_end
           weeks = read_weeks(PATH)
-          if not weeks or weeks[-1]["friday"] != week_end(datetime.now().astimezone())[0].isoformat():
+          if (not weeks or weeks[-1]["friday"] != week_end(datetime.now().astimezone())[0].isoformat()
+                  or weeks[-1].get("selectionScope") != "outside_daily"):
               raise SystemExit("Current weekly archive was not generated.")
           print("Weekly archive:", weeks[-1]["date"], len(weeks[-1]["rows"]), "candidates")
           PY
@@ -58,7 +60,9 @@ jobs:
           if dest.exists():
               old = json.loads(dest.read_text())["weeks"][-1]["friday"]
               new = json.loads(source.read_text())["weeks"][-1]["friday"]
-              if old >= new:
+              previous = json.loads(dest.read_text())["weeks"][-1]
+              current = json.loads(source.read_text())["weeks"][-1]
+              if old > new or (old == new and previous.get("selectionScope") == current.get("selectionScope")):
                   print("Current week already published.")
                   raise SystemExit(0)
           shutil.copyfile(source, dest)

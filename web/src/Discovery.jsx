@@ -103,6 +103,7 @@ export function Discovery({route,change,detail,Sheet,close,access}) {
     <div className="section-title"><h2><Radar size={19}/>週次の発掘候補</h2>
       <span className="stage-date">{live?'米国市場':'サンプル'} · 週末更新</span></div>
     {!week?<div className="panel empty" role="status">{messages[data?.status]||'週次データを読み込んでいます…'}{data && reload}</div>:<>
+      {week.scope==='mixed' && live && <p className="hint">旧方式の履歴です。日次対象の銘柄も含まれます。</p>}
       {data.status==='stale' && <div role="status" className="hint">最新週の集計が届いていません。{weeks[0].date} までの履歴を表示しています。{reload}</div>}
       <div className="week-tools">
         <label><CalendarDays size={17}/><select aria-label="基準日を選択" value={week.date} onChange={e=>change({weekDate:e.target.value})}>
@@ -143,7 +144,7 @@ export function Discovery({route,change,detail,Sheet,close,access}) {
       </div>
     </>}
     <details className="stage-help"><summary>選定条件と数値の見方</summary>
-        米国の普通株候補から、日次対象と日次外の最大120銘柄を調査します。株価5ドル以上、当日出来高20万株以上、20日平均売買代金1,000万ドル以上が対象です。市場全体の順位ではありません。
+        日次集計の対象外から米国の普通株候補を最大120銘柄調査します。株価5ドル以上、当日出来高20万株以上、20日平均売買代金1,000万ドル以上が対象です。市場全体の順位ではありません。
         <p>52週高値の更新・2%以内への接近、出来高2倍以上、200日線突破、取引開始から90日以内の上場候補を調べます。騰落率と対SPY差の上位はプラスかつ上位10%です。</p>
         <p>終値は調整済みで、騰落率は21・63・126営業日前との比較です。履歴不足は「―」で示します。発掘理由の多い順に毎週最大30件、直近13週を表示します。</p>
     </details>
