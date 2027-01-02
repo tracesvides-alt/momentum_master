@@ -46,12 +46,19 @@ test('状態・達成・理由・社名・テーマを組み合わせて検索�
   assert.equal(matches(rows,'all','cross200','').length,0)
   assert.equal(matches([{...row,stage2:true}],'stage','','').length,1)
 })
-test('週次ファイルの取得先を検証済み世代に固定し、404のみ初回待ちにする',async()=>{
-  const id='1'.repeat(40)
-  let url
-  assert.equal(await weeklySource(id,u=>{url=u;return new Response(null,{status:404})}),null)
-  assert.ok(url.endsWith('/'+id+'/data/weekly_discovery.json'))
-  await assert.rejects(weeklySource('../main',()=>new Response('')))
+test('週次ファイルは日次と独立したコミットから取得し、未公開と障害を区別する',async()=>{
+  const id='1'.repeat(40),weekly='2'.repeat(40),urls=[]
+  const fetcher=async u=>{
+    urls.push(u)
+    return u.startsWith('https://api.github.com/')?Response.json([{sha:weekly}]):new Response('archive')
+  }
+  assert.equal(await weeklySource(id,fetcher),'archive')
+  assert.match(urls[0],/path=data%2Fweekly_discovery.json/)
+  assert.ok(urls[1].endsWith('/'+weekly+'/data/weekly_discovery.json'))
+  assert.equal(await weeklySource(id,()=>Response.json([])),null)
+  await assert.rejects(weeklySource('../main',fetcher))
+  await assert.rejects(weeklySource(id,()=>Response.json([{sha:'bad'}])))
   await assert.rejects(weeklySource(id,()=>new Response(null,{status:500})))
-  await assert.rejects(weeklySource(id,()=>new Response('a'.repeat(1500001))))
+  await assert.rejects(weeklySource(id,u=>u.startsWith('https://api.github.com/')?
+    Response.json([{sha:weekly}]):new Response('a'.repeat(1500001))))
 })
