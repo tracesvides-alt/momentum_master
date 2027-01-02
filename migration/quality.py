@@ -2,6 +2,7 @@
 
 import csv
 from datetime import date, datetime, time, timedelta, timezone
+import json
 import math
 from pathlib import Path
 import re
@@ -120,6 +121,10 @@ def validate_metrics(candidates, frame, previous=0):
 
 def validate_context(metrics, history, indices, sessions, signals, now=None, *, signal_diagnostics=None):
     day = expected_session(now)
+    try:
+        json.dumps(indices, allow_nan=False)
+    except (TypeError, ValueError, OverflowError):
+        raise QualityError("indices_invalid") from None
     valid = {}
     for ticker in US_INDICES:
         item = (indices or {}).get(ticker, {})
@@ -157,6 +162,10 @@ def validate_context(metrics, history, indices, sessions, signals, now=None, *, 
         raise QualityError("signal_calculation_incomplete")
     if not isinstance(signals, dict) or set(signals) != set(SIGNAL_GROUPS):
         raise QualityError("signals_unavailable")
+    try:
+        json.dumps(signals, allow_nan=False)
+    except (TypeError, ValueError, OverflowError):
+        raise QualityError("signals_invalid") from None
     for group in SIGNAL_GROUPS:
         items = signals[group]
         if not isinstance(items, list):
@@ -164,6 +173,11 @@ def validate_context(metrics, history, indices, sessions, signals, now=None, *, 
         seen = set()
         for item in items:
             if not isinstance(item, dict):
+                raise QualityError("signals_invalid")
+            numeric = ("Price", "DailyPct", "RVOL", "RSI", "BullScore", "SMA50Dist",
+                       "ADX", "High50", "MACD", "MACD_Signal", "Chandelier_Exit")
+            if (any(finite(item.get(field)) is None for field in numeric)
+                    or not isinstance(item.get("Reason"), str)):
                 raise QualityError("signals_invalid")
             ticker = item.get("Ticker")
             price, change = finite(item.get("Price")), finite(item.get("DailyPct"))

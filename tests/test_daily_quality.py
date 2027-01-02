@@ -40,6 +40,12 @@ def validate(metrics, history, indices, sessions, signals, now):
                               signal_diagnostics={"eligible": len(metrics), "failed": 0})
 
 
+def signal(price=100.):
+    return {"Ticker": "T0000", "Price": price, "DailyPct": 0., "Reason": "test",
+            **dict.fromkeys(("RVOL", "RSI", "BullScore", "SMA50Dist", "ADX", "High50",
+                             "MACD", "MACD_Signal", "Chandelier_Exit"), 1.)}
+
+
 class QualityTests(unittest.TestCase):
     def test_session_close_holiday_short_day_and_calendar_limit(self):
         utc = timezone.utc
@@ -96,15 +102,22 @@ class QualityTests(unittest.TestCase):
         data = frame()
         metrics = q.validate_metrics(list(data.Ticker), data)
         history, indices, sessions, signals = context()
+        indices["^NDX"]["price"] = float("nan")
+        with self.assertRaisesRegex(q.QualityError, "indices_invalid"):
+            validate(metrics, history, indices, sessions, signals, NOW)
+        indices["^NDX"]["price"] = 100.
         sessions["^GSPC"] = pd.to_datetime(["2026-12-29", "2026-12-30"])
         with self.assertRaisesRegex(q.QualityError, "index_session_unavailable"):
             validate(metrics, history, indices, sessions, signals, NOW)
         sessions["^GSPC"] = DATES
-        signals["Sell"] = [{"Ticker": "T0000", "Price": 101., "DailyPct": 0.}]
+        signals["Sell"] = [signal(101.)]
         with self.assertRaisesRegex(q.QualityError, "signals_invalid"):
             validate(metrics, history, indices, sessions, signals, NOW)
-        signals["Sell"] = [{"Ticker": "T0000", "Price": 100., "DailyPct": 0.}]
+        signals["Sell"] = [signal()]
         self.assertEqual(validate(metrics, history, indices, sessions, signals, NOW), "2026-12-31")
+        signals["Sell"][0]["RSI"] = float("nan")
+        with self.assertRaisesRegex(q.QualityError, "signals_invalid"):
+            validate(metrics, history, indices, sessions, signals, NOW)
 
     def test_silent_signal_calculation_failures_are_rejected(self):
         import market_logic

@@ -6,7 +6,7 @@ import json
 from datetime import datetime
 import yfinance as yf
 import market_logic # Custom Logic Module
-from migration.quality import QualityError, previous_count, validate_context, validate_metrics
+from migration.quality import QualityError, finite, previous_count, validate_context, validate_metrics
 
 def fetch_metadata_batch(tickers):
     """
@@ -219,13 +219,17 @@ def main():
                             else:
                                 base_close = hist['Close'].iloc[0]
                         
-                        if base_close:
+                        if finite(base_close) is not None and base_close > 0:
                             pct = ((last_close - base_close) / base_close) * 100
                             period_returns[pid] = pct
                         else:
-                            period_returns[pid] = 0.0
-                    except:
-                        period_returns[pid] = 0.0
+                            raise ValueError("Invalid index base price")
+                    except Exception:
+                        raise ValueError("Invalid index return") from None
+
+                if (finite(last_close) is None or last_close <= 0
+                        or any(finite(value) is None for value in period_returns.values())):
+                    raise ValueError("Invalid index data")
                 
                 indices_data[ticker] = {
                     "name": jp_name, 
