@@ -123,7 +123,8 @@ def turnover(row, bars, sessions):
     return amount if math.isfinite(amount) and amount >= MIN_TURNOVER else None
 
 
-def select(picks, prior, count, sessions, calculate, deadline):
+def select(picks, prior, count, sessions, calculate, deadline, priority=()):
+    preferred = {t: i for i, t in enumerate(priority)}
     valid = {}
     attempted = 0
     while len(valid) < count and attempted < len(picks) and time.monotonic() < deadline:
@@ -142,7 +143,7 @@ def select(picks, prior, count, sessions, calculate, deadline):
             amount = turnover(row, history.get(t), sessions)
             if amount is not None:
                 valid[t] = (amount, row, history[t])
-    ordered = sorted(valid, key=lambda t: (t not in prior, -valid[t][0], t))
+    ordered = sorted(valid, key=lambda t: (preferred.get(t, len(preferred)), t not in prior, -valid[t][0], t))
     print(f"Mobile candidate check: {attempted} requested, {len(ordered)} qualified, {count} needed")
     if len(ordered) < count:
         raise ValueError("Insufficient qualified shares")
@@ -150,7 +151,7 @@ def select(picks, prior, count, sessions, calculate, deadline):
 
 
 def export_mobile(frame, history, sessions, csv_path, *, path=Path("data/mobile_extension.json"),
-                  listing=load_directory, source=screen, logic=None):
+                  listing=load_directory, source=screen, logic=None, priority=()):
     if logic is None:
         import market_logic as logic
     if len(frame) >= TARGET:
@@ -173,8 +174,11 @@ def export_mobile(frame, history, sessions, csv_path, *, path=Path("data/mobile_
             print("::warning::Invalid prior extension ignored.")
     stamp, names = listing()
     need = TARGET - len(frame)
-    picks = pool(names, set(frame.Ticker.map(normalize)), prior, min(950, need * 3), source)
-    chosen = select(picks, prior, need, sessions["^GSPC"], logic.calculate_momentum_metrics, deadline)
+    excluded = set(frame.Ticker.map(normalize))
+    featured = {t: prior.get(t, {}) for t in priority if t in names and t not in excluded}
+    picks = pool(names, excluded, {**featured, **prior}, min(950, need * 3), source)
+    chosen = select(picks, prior, need, sessions["^GSPC"], logic.calculate_momentum_metrics,
+                    deadline, featured)
     members = {}
     for t, (amount, _, _) in chosen.items():
         members[t] = {"name": str(picks[t].get("name") or names[t])[:100],
@@ -202,3 +206,4 @@ def export_mobile(frame, history, sessions, csv_path, *, path=Path("data/mobile_
             temp.unlink(missing_ok=True)
     print(f"Mobile universe ready {day}: {len(frame)} + {need} = {len(full)}, "
           f"{len(payload)} bytes in {time.monotonic()-started:.1f}s")
+    return stamp, names, bars, members, stage
