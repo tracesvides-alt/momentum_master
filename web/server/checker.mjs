@@ -60,7 +60,7 @@ function shared(load,clock,ttl=3600000) {
 
 export function checkerService({market,collection,
   archive=id=>weeklySource(id,fetch,15000),reference=id=>referenceData(id,fetch,10000),
-  csv=checkerCSV,drivers=driverSource,clock=Date.now,lookup,privateQuotes=false}) {
+  csv=checkerCSV,drivers=driverSource,clock=Date.now,lookup,prices,privateQuotes=false}) {
   const fundamentals=shared(async id=>readFundamentals(await csv(id)),clock)
   const metadata=shared(reference,clock)
   // The weekly view and the supplement must both check the selected week's membership.
@@ -88,6 +88,12 @@ export function checkerService({market,collection,
     const range=daily && row?.status==='ready' && row.asOf===asOf && row.low52>0 &&
       row.high52>=row.low52?[row.low52,row.high52]:null
     const base={...request,schema:1,asOf,range,drivers:[],issues:[]}
+    if(extra==='prices'){
+      if(!prices || (context==='personal' && !privateQuotes))return {status:404}
+      const analysis=await prices({ticker:t,date:asOf,expected:daily?current.stocks[t].price:null,
+        theme:themes.has(t),scope:(context==='personal'?'private:':'public:')+id})
+      return analysis?{status:200,body:{...base,analysis}}:{status:503}
+    }
     if(themes.has(t))return {status:200,body:{...base,etf:true}}
     const enabled=!!lookup && (context!=='personal' || privateQuotes)
     if(extra){

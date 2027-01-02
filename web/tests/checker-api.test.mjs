@@ -143,3 +143,21 @@ test('週次の一覧を一時共有しても、選択日・所属を都度確�
   assert.equal(reads,2)
   assert.equal(sent,1)
 })
+
+test('値動きは表示元・基準世代・選択週・本人設定を確認してから取得する',async()=>{
+  const calls=[]
+  const prices=async args=>{calls.push(args);return {price:10}}
+  const personal=checkerRequest('XYZ',id,'personal')
+  const run=checkerService({...deps,prices})
+  for(const req of [personal,{...weekly,snapshotDate:'2026-12-24'},{...daily,ticker:'XYZ'}])
+    assert.equal((await run(req,'prices')).status,404)
+  assert.equal((await run({...daily,generation:'b'.repeat(40)},'prices')).status,409)
+  assert.equal((await checkerService(deps)(daily,'prices')).status,404)
+  await run(daily)
+  assert.equal(calls.length,0)
+  assert.equal((await run(weekly,'prices')).body.analysis.price,10)
+  assert.equal((await run(daily,'prices')).body.analysis.price,10)
+  await checkerService({...deps,prices,privateQuotes:true})(personal,'prices')
+  assert.deepEqual(calls.map(r=>[r.ticker,r.date,r.scope,r.expected]),[
+    ['XYZ',asOf,'public:'+id,null],['ABC',asOf,'public:'+id,10],['XYZ',asOf,'private:'+id,null]])
+})

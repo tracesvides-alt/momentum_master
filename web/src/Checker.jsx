@@ -1,3 +1,4 @@
+import {PriceAnalysis} from './PriceAnalysis.jsx'
 import React,{useEffect,useState} from 'react'
 import {useMarket} from './Access.jsx'
 import {checkerRequest,matchesChecker,sampleCheck,withProfile} from './checker.mjs'
@@ -97,15 +98,21 @@ function Connected({request,date}) {
 }
 
 function CheckerView({request,children}) {
-  const {current,live}=useMarket()
+  const {current,live,pricesEnabled,personalPrices}=useMarket()
   const [open,set]=useState(false)
+  const [prices,selectPrices]=useState(false)
   const weekly=request.context==='weekly'
+  const available=!live || (pricesEnabled!==false && (request.context!=='personal' || personalPrices!==false))
   return <>
     <div className="segments check-tabs" role="group" aria-label="銘柄詳細の表示">
       <button aria-pressed={!open} onClick={()=>set(false)}>{weekly?'発掘時':'現況'}</button>
       <button aria-pressed={open} onClick={()=>set(true)}>{weekly?'最新の個別チェック':'個別チェック'}</button>
     </div>
-    {!open?children:live?<Connected request={request} date={current.trading_date}/>:
+    {open && available && <div className="check-sections" role="group" aria-label="個別チェックの項目">
+      <button aria-pressed={!prices} onClick={()=>selectPrices(false)}>企業情報</button>
+      <button aria-pressed={prices} onClick={()=>selectPrices(true)}>値動き・短期</button>
+    </div>}
+    {!open?children:available && prices?<PriceAnalysis request={request}/>:live?<Connected request={request} date={current.trading_date}/>:
       <Report data={sampleCheck(request,current)} sample/>}
   </>
 }

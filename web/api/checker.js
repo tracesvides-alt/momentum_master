@@ -1,3 +1,4 @@
+import {priceReader} from '../server/price-analysis.mjs'
 import {profileReader} from '../server/profile.mjs'
 import {ownerRoute} from '../server/owner.mjs'
 import {canSync} from '../server/sync.mjs'
@@ -19,12 +20,15 @@ export function checkerEndpoint(env,run) {
       input=JSON.parse(raw)
     }catch{return {status:400}}
     if(input?.context==='personal' && !canSync(env))return {status:404}
-    return run(input,req.headers['x-mm-view']==='profile')
+    const view=req.headers['x-mm-view']
+    if(view && !['prices','profile'].includes(view))return {status:400}
+    return run(input,view==='prices'?'prices':view==='profile')
   })
 }
 
+const lookup=process.env.MM_CHECKER_PROFILE==='disabled'?null:profileReader()
 export default checkerEndpoint(process.env,checkerService({
   market:makeReader({initial}),collection:privateCollection(),
-  lookup:process.env.MM_CHECKER_PROFILE==='disabled'?null:profileReader(),
+  lookup,prices:process.env.MM_CHECKER_PRICES==='disabled'?null:priceReader({profile:lookup}),
   privateQuotes:process.env.MM_PRIVATE_QUOTES==='enabled'
 }))
