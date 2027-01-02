@@ -7,7 +7,7 @@ import os
 import re
 import subprocess
 import sys
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, urlencode, urlsplit
 from uuid import uuid4
 
 from migration.quality import NEW_YORK
@@ -98,7 +98,11 @@ def post(url, payload):
     import requests
 
     try:
-        response = requests.post(url, json=payload, timeout=(5, 20),
+        parsed = urlsplit(url)
+        query = parse_qs(parsed.query)
+        query.pop("wait", None)
+        target = parsed._replace(query=urlencode(query, doseq=True)).geturl()
+        response = requests.post(target, json=payload, timeout=(5, 20),
                                  params={"wait": "true"}, allow_redirects=False)
         if response.status_code == 200:
             body = response.json()
@@ -128,6 +132,7 @@ def dispatch(scope, reports, url, *, ledger_factory=Ledger, sender=post):
     if queue:
         ledger.save()
         for key, body in queue.items():
+            print(f"Notification {key[:12]} reserved")
             try:
                 outcome = sender(url, body)
             except Exception:

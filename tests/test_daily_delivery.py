@@ -105,6 +105,8 @@ class WorkflowTests(unittest.TestCase):
                 self.assertEqual(d.post(URL, {}), expected)
             self.assertFalse(post.call_args.kwargs["allow_redirects"])
             self.assertEqual(post.call_args.kwargs["params"], {"wait": "true"})
+            d.post(URL + "?thread_id=987&wait=false", {})
+            self.assertEqual(post.call_args.args[0], URL + "?thread_id=987")
             post.side_effect = TimeoutError("PRIVATE_TOKEN")
             self.assertEqual(d.post(URL, {}), "unknown")
 
