@@ -134,3 +134,21 @@ for(const [symbol,row] of Object.entries(sampleStage2Rows)){
   if(symbol==='FBRQ')continue
   row.previousChecks=[symbol!=='AERX',true,true,true,row.rs_rating>=90 && symbol!=='MNIX']
 }
+
+// Fictional selections only for the disconnected sample.
+function picks(date,items) {
+  return {date,eligible:universe.length,bulkComplete:true,spy21:2.4,rows:items.map(([ticker,state,reasons],i)=>{
+    const stock=current.stocks[ticker],r=stock.returns
+    const price=date===current.trading_date?stock.price:stock.price*.91
+    return {ticker,name:company[ticker].name,industry:company[ticker].sector,price,
+      ret1m:r['1mo'],ret3m:r['3mo'],ret6m:r['6mo'],state,reasons,source:'daily',
+      stage2:current.stage2.rows[ticker].rs_rating>=90,spyDiff:r['1mo']-2.4,
+      rvol:i===0?2.8:1.2,sma200:price*.89,high52Prior:price*(i===0?.98:1.014),adv20:74000000,
+      first:state==='continuing'?'2026-12-24':date,streak:state==='continuing'?2:1}
+  })}
+}
+export const sampleWeeks={status:'ready',weeks:[
+  picks('2026-12-31',[['AERX','new',['high52','volume']],['LUMQ','continuing',['near52','ret1m','spyDiff']],
+    ['MNIX','new',['ret3m']],['ROVO','new',['cross200']]]),
+  picks('2026-12-24',[['LUMQ','unknown',['volume']],['NXVR','unknown',['near52']]])
+]}

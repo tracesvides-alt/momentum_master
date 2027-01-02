@@ -66,3 +66,22 @@ test('データ元のエラーや詳細は外へ返さない',async()=>{
   assert.equal(result.statusCode,503)
   assert.deepEqual(result.body,{})
 })
+
+test('週次履歴は本人が開いたときだけ読み、異常時も通常の集計は返す',async()=>{
+  const id='a'.repeat(40), current={generation_id:id,trading_date:'2026-12-31'}
+  let reads=0
+  const handler=endpoint(env,async()=>({current}),Date.now,async key=>{
+    assert.equal(key,id)
+    return ++reads===1?null:'{}'
+  })
+  const headers={'x-mm-view':'weekly'}
+  assert.equal((await request(handler,{headers})).statusCode,401)
+  const login=await request(handler,{method:'POST',body:{code}})
+  const cookie=login.headers['Set-Cookie'].split(';')[0]
+  assert.deepEqual((await request(handler,{headers:{cookie}})).body.current,current)
+  assert.equal(reads,0)
+  headers.cookie=cookie
+  assert.deepEqual((await request(handler,{headers})).body,{generation:id,status:'pending',weeks:[]})
+  assert.equal((await request(handler,{headers})).statusCode,503)
+  assert.deepEqual((await request(handler,{headers:{cookie}})).body.current,current)
+})

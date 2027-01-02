@@ -1,6 +1,7 @@
 import React, {useEffect, useRef, useState} from 'react'
 import {createRoot} from 'react-dom/client'
 import {House,ListOrdered,Activity,ScanLine,Star,Settings2,Moon,Sun,Monitor,Smartphone,ChevronRight,X,Download,Check,Info,LockKeyhole,ChevronDown} from 'lucide-react'
+import {Discovery} from './Discovery.jsx'
 import {StageScreen} from './Stage2.jsx'
 import {MyStocks,Backups} from './MyStocks.jsx'
 import {Collection} from './Collection.jsx'
@@ -92,6 +93,7 @@ function App() {
   const available=!access.active || access.data.live
   const [route,setRoute]=useState(saved)
   const {page,overlay,period,side,group,kind='stocks'}=route
+  const weekly=page==='analysis' && route.analysis==='weekly'
   const [mode,setMode]=useState(readMode)
   const [isDark,dark]=useState(media.matches)
   const [index,changeIndex]=useState('^GSPC')
@@ -135,11 +137,11 @@ function App() {
     history.replaceState(next,'')
   }
   const close=()=>{if(history.state?.overlay)history.back()}
-  const show=(ticker,detailContext=null)=>push({overlay:ticker,detailContext})
+  const show=(ticker,detailContext=null,snapshotDate=null)=>push({overlay:ticker,detailContext,snapshotDate})
   const pick=id=>page==='signals'?replace({group:id}):push({page:'signals',group:id})
   const title=overlay==='settings'?'設定':overlay==='backups'?'バックアップ':overlay==='indices'?'主要指数・資産':overlay
   return <Market.Provider value={access.data}>
-    <Collection key={access.data.live?(access.data.syncedFavorites?'synced':'portable'):'demo'} access={access} online={online} visible={page==='favorites'}>
+    <Collection key={access.data.live?(access.data.syncedFavorites?'synced':'portable'):'demo'} access={access} online={online} visible={page==='favorites'||weekly}>
     <header><div className="frame topbar">
       <button className="brand" onClick={()=>page==='home'?window.scrollTo(0,0):push({page:'home'})}><img src="/icon.svg" alt=""/>Momentum Master</button>
       <div className="head-tools"><button className="demo-badge" onClick={()=>show('settings')} data-live={access.active}>{access.active?<><LockKeyhole size={12}/>本人用</>:<>サンプル{canLogin && <ChevronDown size={12}/>}</>}</button>
@@ -161,7 +163,14 @@ function App() {
       </div>}
       {page==='rank' && <RankScreen period={period} side={side} kind={kind} change={replace} detail={show}/>}
       {page==='signals' && <SignalScreen group={group} choose={pick} detail={show}/>}
-      {page==='analysis' && <StageScreen detail={show}/>}
+      {page==='analysis' && <div className="page stage-page">
+        <h1>銘柄分析</h1>
+        <div className="segments analysis-switch" role="group" aria-label="分析メニュー">
+          <button aria-pressed={!weekly} onClick={()=>replace({analysis:'stage'})}>ステージ2候補</button>
+          <button aria-pressed={weekly} onClick={()=>replace({analysis:'weekly'})}>新規発掘</button>
+        </div>
+        {weekly?<Discovery {...{route,access,Sheet,close}} change={replace} detail={show}/>:<StageScreen detail={show}/>}
+      </div>}
       {page==='favorites' && <MyStocks detail={show} history={()=>show('backups')} openSettings={()=>show('settings')}
         goRank={()=>push({page:'rank',kind:'stocks',period:'1d',side:'top'})}/>}
       </React.Fragment>}
@@ -170,7 +179,7 @@ function App() {
       <button key={id} aria-current={page===id?'page':undefined} onClick={()=>page===id?window.scrollTo(0,0):push({page:id})}>
         <span><Icon size={21} strokeWidth={2.1}/></span>{label}
       </button>)}</div></nav>
-    {overlay && <Sheet title={title} close={close}>
+    {overlay && !(weekly && route.detailContext==='weekly' && available) && <Sheet key={overlay+route.detailContext} title={title} close={close}>
       {overlay==='settings'?<Settings mode={mode} setMode={setMode} access={access} close={close}/>:!available?<p className="hint">データを読み込めません。設定から再試行できます。</p>:overlay==='backups'?<Backups close={close}/>:overlay==='indices'?
         <IndexList index={index} choose={id=>{changeIndex(id);close()}}/>:
         (page==='favorites' && !access.data.current.stocks[overlay])?<PrivateDetail ticker={overlay}/>:<StockDetail ticker={overlay} period={page==='rank'?period:'1d'} kind={page==='rank'?kind:'stocks'} context={route.detailContext} side={page==='rank' && kind!=='sectors'?side:'top'}/>}
