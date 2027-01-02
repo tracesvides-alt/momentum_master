@@ -6,6 +6,7 @@ import json
 from datetime import datetime
 import yfinance as yf
 import market_logic # Custom Logic Module
+from migration.quality import QualityError, finite, previous_count, validate_context, validate_metrics
 
 def fetch_metadata_batch(tickers):
     """
@@ -93,6 +94,7 @@ def fetch_metadata_batch(tickers):
 
 def main():
     print(f"Starting Data Update: {datetime.now()}")
+    previous = previous_count()
     # Preserve the published universe before replacing local daily files.
     published = None
     try:
@@ -109,6 +111,7 @@ def main():
     # 2. データ計算
     print("Calculating Metrics...")
     df_metrics, history_dict = market_logic.calculate_momentum_metrics(candidates)
+    metrics = validate_metrics(candidates, df_metrics, previous)
     
     if df_metrics is not None and not df_metrics.empty:
         # 3. 保存 (dataフォルダを作成して保存)
@@ -127,7 +130,10 @@ def main():
 
         # 🚨 Pre-calculate Daily Signals (Speed up App Startup)
         print("Calculating Daily Signals...")
-        daily_signals = market_logic.get_todays_signals(history_dict)
+        signal_diagnostics = {}
+        daily_signals = market_logic.get_todays_signals(history_dict, diagnostics=signal_diagnostics)
+        print(f"Signal calculations: {signal_diagnostics.get('eligible', 0)} eligible, "
+              f"{signal_diagnostics.get('failed', 0)} failed")
         
         # Save as JSON
         sig_path = "data/daily_signals_cache.json"
@@ -213,13 +219,17 @@ def main():
                             else:
                                 base_close = hist['Close'].iloc[0]
                         
-                        if base_close:
+                        if finite(base_close) is not None and base_close > 0:
                             pct = ((last_close - base_close) / base_close) * 100
                             period_returns[pid] = pct
                         else:
-                            period_returns[pid] = 0.0
-                    except:
-                        period_returns[pid] = 0.0
+                            raise ValueError("Invalid index base price")
+                    except Exception:
+                        raise ValueError("Invalid index return") from None
+
+                if (finite(last_close) is None or last_close <= 0
+                        or any(finite(value) is None for value in period_returns.values())):
+                    raise ValueError("Invalid index data")
                 
                 indices_data[ticker] = {
                     "name": jp_name, 
@@ -236,6 +246,8 @@ def main():
         with open(indices_path, "w", encoding='utf-8') as f:
             json.dump(indices_data, f, ensure_ascii=False, indent=2)
         print(f"Saved {indices_path}")
+        market_session = validate_context(metrics, history_dict, indices_data, index_sessions,
+                                          daily_signals_clean, signal_diagnostics=signal_diagnostics)
 
         # 6. 決算日データ取得・保存
         print("Fetching Earnings Dates...")
@@ -403,10 +415,18 @@ def main():
             export_regime(history_dict, index_sessions, csv_path)
         except Exception:
             print("::warning::Market regime export unavailable.")
+
+        if os.getenv("GITHUB_OUTPUT"):
+            with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as stream:
+                print(f"market_session={market_session}", file=stream)
             
     else:
         print("Data update failed (Empty DataFrame)")
         exit(1) # エラー終了
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except QualityError as exc:
+        print(f"::error::Daily generation rejected ({exc.code}). Published data retained.")
+        raise SystemExit(1) from None

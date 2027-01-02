@@ -2243,7 +2243,7 @@ def get_ai_stock_picks(df_metrics, etf_metrics=None, news_checker=None, top_n=3,
     
     return results
 
-def get_todays_signals(history_dict):
+def get_todays_signals(history_dict, *, diagnostics=None):
     """
     Scan all cached history to find signals on the LATEST day only.
     OPTIMIZED: No full history loop - only check latest day conditions.
@@ -2256,6 +2256,8 @@ def get_todays_signals(history_dict):
         'Buy_Reentry': [],
         'Sell': []
     }
+    if diagnostics is not None:
+        diagnostics.update(eligible=0, failed=0)
     
     if not history_dict:
         return signals
@@ -2263,6 +2265,8 @@ def get_todays_signals(history_dict):
     for ticker, df_raw in history_dict.items():
         if df_raw is None or df_raw.empty or len(df_raw) < 55:
             continue
+        if diagnostics is not None:
+            diagnostics['eligible'] += 1
             
         try:
             df = df_raw.copy()
@@ -2468,7 +2472,9 @@ def get_todays_signals(history_dict):
             elif signal_type.startswith('Sell'):
                 signals['Sell'].append(entry)
 
-        except Exception as e:
+        except Exception:
+            if diagnostics is not None:
+                diagnostics['failed'] += 1
             continue
     
     # === Sort by BullScore (descending) ===

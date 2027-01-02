@@ -7,8 +7,8 @@ import pandas as pd
 from datetime import datetime
 import random
 import os
-import requests
-import yfinance as yf
+import contextlib
+import logging
 import json
 
 # Import sector definitions from market_logic
@@ -24,30 +24,14 @@ MAJOR_INDICES = {
     "GC=F": "金"
 }
 
-# Discord Webhook URL (環境変数から取得)
-DISCORD_WEBHOOK_URL = os.environ.get('DISCORD_WEBHOOK_URL', '')
-
-
 def get_major_indices():
-    """Fetch 1-day returns for major indices"""
-    results = []
-    
-    for ticker, jp_name in MAJOR_INDICES.items():
-        try:
-            data = yf.Ticker(ticker)
-            hist = data.history(period="5d")
-            if len(hist) >= 2:
-                prev_close = hist['Close'].iloc[-2]
-                last_close = hist['Close'].iloc[-1]
-                pct_change = ((last_close - prev_close) / prev_close) * 100
-                results.append((jp_name, pct_change))
-            else:
-                results.append((jp_name, 0.0))
-        except Exception as e:
-            print(f"Error fetching {ticker}: {e}")
-            results.append((jp_name, 0.0))
-    
-    return results
+    """Use the same index close as the batch and the mobile app."""
+    with open("data/indices_cache.json", encoding="utf-8") as stream:
+        cache = json.load(stream)
+    return [(label, cache[ticker]["returns"]["1d"])
+            for ticker, label in MAJOR_INDICES.items()
+            if ticker in cache and not cache[ticker].get("error", True)]
+
 
 def load_cache():
     """Load the momentum cache"""
@@ -113,11 +97,11 @@ def generate_comment(gainers, losers, sector_perf, indices=None):
     
     # Extract major index trends if available
     index_trend = None
-    if indices and len(indices) >= 3:
-        # Check if major indices are aligned (all up or all down)
-        sp500_ret = indices[1][1] if len(indices) > 1 else 0
-        nasdaq_ret = indices[2][1] if len(indices) > 2 else 0
-        
+    moves = dict(indices or [])
+    if "S&P500" in moves and "ナス100" in moves:
+        sp500_ret = moves["S&P500"]
+        nasdaq_ret = moves["ナス100"]
+
         if sp500_ret > 1 and nasdaq_ret > 1:
             index_trend = "strong"
         elif sp500_ret < -1 and nasdaq_ret < -1:
@@ -285,11 +269,10 @@ def format_tweet(gainers, losers, sector_perf, indices=None):
     # Build indices section
     indices_section = ""
     if index_lines:
-        indices_section = f"""📈 主要指数
-{index_lines[0]} | {index_lines[1]} | {index_lines[2]}
-{index_lines[3]} | {index_lines[4]} | {index_lines[5]}
-
-"""
+        lines = [" | ".join(index_lines[i:i+3]) for i in range(0, len(index_lines), 3)]
+        indices_section = "📈 主要指数\n" + "\n".join(lines) + "\n\n"
+    top_sectors_text = "\n".join(top_sector_lines) or "データなし"
+    bottom_sectors_text = "\n".join(bottom_sector_lines) or "データなし"
     
     # Build tweet
     tweet = f"""📊 {today} 米国株マーケット速報
@@ -303,18 +286,10 @@ def format_tweet(gainers, losers, sector_perf, indices=None):
 {' | '.join(loser_lines[3:5])}
 
 📦 セクター上位5
-🚀 {top_sector_lines[0]}
-{top_sector_lines[1]}
-{top_sector_lines[2]}
-{top_sector_lines[3]}
-{top_sector_lines[4]}
+🚀 {top_sectors_text}
 
 📦 セクター下位5
-💨 {bottom_sector_lines[0]}
-{bottom_sector_lines[1]}
-{bottom_sector_lines[2]}
-{bottom_sector_lines[3]}
-{bottom_sector_lines[4]}
+💨 {bottom_sectors_text}
 
 {comment}
 
@@ -326,13 +301,7 @@ https://momentummaster.streamlit.app/
     return tweet
 
 
-def post_to_discord(tweet_text):
-    """Post the tweet to Discord via webhook"""
-    if not DISCORD_WEBHOOK_URL:
-        print("⚠️ Discord Webhook URL not set!")
-        print("環境変数 DISCORD_WEBHOOK_URL を設定してください")
-        return False
-    
+def discord_payload(tweet_text):
     # Discord Embed for rich formatting
     embed = {
         "title": "📊 米国株マーケット速報",
@@ -349,18 +318,8 @@ def post_to_discord(tweet_text):
         "content": "**新しいマーケット速報が生成されました！**\n以下のテキストをXにコピペしてください 👇"
     }
     
-    try:
-        response = requests.post(
-            DISCORD_WEBHOOK_URL,
-            json=payload,
-            headers={"Content-Type": "application/json"}
-        )
-        response.raise_for_status()
-        print("✅ Discord投稿成功！")
-        return True
-    except requests.exceptions.RequestException as e:
-        print(f"❌ Discord投稿失敗: {e}")
-        return False
+    payload["allowed_mentions"] = {"parse": []}
+    return payload
 
 
 def load_watchlist():
@@ -368,13 +327,15 @@ def load_watchlist():
     try:
         with open('watchlist.json', 'r') as f:
             data = json.load(f)
-            return data.get('watchlist', [])
+        watchlist = data.get('watchlist', [])
+        if not isinstance(watchlist, list):
+            raise ValueError("Invalid watchlist")
+        return watchlist
     except FileNotFoundError:
         print("⚠️ watchlist.json not found, skipping watchlist analysis")
         return []
-    except Exception as e:
-        print(f"⚠️ Error loading watchlist: {e}")
-        return []
+    except Exception:
+        raise ValueError("Watchlist unavailable") from None
 
 
 def get_stock_analysis(ticker):
@@ -479,28 +440,10 @@ def format_weekly_summary(watchlist_analyses):
     return "\n".join(lines)
 
 
-def get_signal_stocks_from_history():
-    """Get stocks with active signals using history cache, matching Streamlit app workflow"""
-    import pickle
-    import market_logic
-    
-    # Load history cache
-    history_cache_path = 'data/history_cache.pkl'
-    try:
-        with open(history_cache_path, 'rb') as f:
-            history_dict = pickle.load(f)
-    except FileNotFoundError:
-        print(f"⚠️ History cache not found: {history_cache_path}")
-        return {}
-    
-    # Get today's signals using market_logic function (same as Streamlit app)
-    try:
-        daily_signals = market_logic.get_todays_signals(history_dict)
-    except Exception as e:
-        print(f"⚠️ Error getting signals: {e}")
-        return {}
-    
-    return daily_signals
+def get_daily_signals():
+    """Do not rerun signal detection or deserialize a history pickle for alerts."""
+    with open("data/daily_signals_cache.json", encoding="utf-8") as stream:
+        return json.load(stream)
 
 
 def format_signal_alert_message(daily_signals, max_per_type=4):
@@ -584,7 +527,7 @@ def format_signal_alert_message(daily_signals, max_per_type=4):
             reason_jp = reason_map.get(reason, reason)
             
             # Calculate price change if available
-            one_day_change = stock.get('1d', 0)
+            one_day_change = stock.get('DailyPct', 0)
             if one_day_change != 0:
                 price_display = f"${price:.2f} ({one_day_change:+.2f}%)"
             else:
@@ -671,45 +614,15 @@ def format_signal_alert_message(daily_signals, max_per_type=4):
 
 
 
-def main():
-
-    """Main function to generate tweet"""
-    print("Loading cache data...")
+def prepare_market(reports):
     df = load_cache()
-    
-    print(f"Loaded {len(df)} tickers")
-    
-    # Get major indices
-    print("\n📈 主要指数を取得中...")
     indices = get_major_indices()
-    for name, ret in indices:
-        print(f"  {name}: {ret:+.1f}%")
-    
-    # Get top movers
     gainers, losers = get_top_movers(df)
-    print(f"\nTop Gainers: {gainers}")
-    print(f"Top Losers: {losers}")
-    
-    # Get sector performance
-    sector_perf = get_sector_performance(df)
-    print(f"\nSector Performance (top 5):\n{sector_perf.head(5)}")
-    print(f"\nSector Performance (bottom 5):\n{sector_perf.tail(5)}")
-    
-    # Generate market summary tweet
-    tweet = format_tweet(gainers, losers, sector_perf, indices)
-    
-    print("\n" + "="*50)
-    print("GENERATED TWEET:")
-    print("="*50)
-    print(tweet)
-    print("="*50)
-    print(f"Character count: {len(tweet)}")
-    
-    # Post market summary to Discord
-    print("\n📤 Discordに市場サマリーを投稿中...")
-    post_to_discord(tweet)
-    
-    # --- Watchlist Analysis ---
+    tweet = format_tweet(gainers, losers, get_sector_performance(df), indices)
+    reports["market"] = discord_payload(tweet)
+
+
+def prepare_existing_reports(reports):
     print("\n📋 ウォッチリスト分析を実行中...")
     watchlist = load_watchlist()
     
@@ -722,6 +635,9 @@ def main():
             analysis = get_stock_analysis(ticker)
             if analysis:
                 watchlist_analyses.append(analysis)
+
+        if len(watchlist_analyses) != len(watchlist):
+            raise ValueError("Incomplete watchlist analysis")
         
         if watchlist_analyses:
             # Format and post watchlist tweet
@@ -735,7 +651,7 @@ def main():
                 print(f"Character count: {len(watchlist_tweet)}")
                 
                 print("\n📤 Discordにウォッチリスト分析を投稿中...")
-                post_to_discord(watchlist_tweet)
+                reports["daily"] = discord_payload(watchlist_tweet)
             
             # Check if today is Saturday (5 = Saturday in Python's weekday())
             today_weekday = datetime.now().weekday()
@@ -751,33 +667,37 @@ def main():
                     print(f"Character count: {len(weekly_tweet)}")
                     
                     print("\n📤 Discordに週間サマリーを投稿中...")
-                    post_to_discord(weekly_tweet)
+                    reports["weekly"] = discord_payload(weekly_tweet)
     else:
         print("ウォッチリストが空です。スキップします。")
     
-    # --- Signal Alert ---
-    print("\n📊 シグナル発動銘柄を抽出中...")
-    daily_signals = get_signal_stocks_from_history()
-    
-    if daily_signals and any(len(v) > 0 for v in daily_signals.values()):
-        signal_message = format_signal_alert_message(daily_signals)
-        if signal_message:
-            print("\n" + "="*50)
-            print("SIGNAL ALERT:")
-            print("="*50)
-            print(signal_message)
-            print("="*50)
-            print(f"Character count: {len(signal_message)}")
-            
-            print("\n📤 Discordにシグナルアラートを投稿中...")
-            post_to_discord(signal_message)
-    else:
-        print("シグナル発動銘柄がありません。")
-    
-    
-    return tweet
 
+def prepare_signals(reports):
+    daily_signals = get_daily_signals()
+    if daily_signals and any(daily_signals.values()):
+        message = format_signal_alert_message(daily_signals)
+        if message:
+            reports["signal"] = discord_payload(message)
+
+
+def collect(reports):
+    """Do not echo message bodies or third-party diagnostics to Actions."""
+    level = logging.root.manager.disable
+    try:
+        logging.disable(logging.CRITICAL)
+        with open(os.devnull, "w") as sink, contextlib.redirect_stdout(sink), contextlib.redirect_stderr(sink):
+            failed = False
+            for prepare in (prepare_market, prepare_existing_reports, prepare_signals):
+                try:
+                    prepare(reports)
+                except Exception:
+                    failed = True
+            if failed:
+                raise ValueError("Incomplete notifications")
+    finally:
+        logging.disable(level)
 
 
 if __name__ == "__main__":
-    main()
+    from migration.delivery import run
+    raise SystemExit(run(collect))
