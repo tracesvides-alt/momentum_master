@@ -85,13 +85,22 @@ def write_status(market_session, directory=Path("data"), now=None):
     try:
         old = json.loads(path.read_text(encoding="utf-8"))
         if old.get("schema_version") == 1 and old.get("trading_date") == market_session:
-            candidate = aware_time(old["first_updated_at"])
-            if session_close(day) <= candidate <= updated:
-                first = candidate
+            previous_first = old["first_updated_at"]
+            if previous_first is None:
+                first = None
+            else:
+                candidate = aware_time(previous_first)
+                if session_close(day) <= candidate <= updated:
+                    first = candidate
+    except FileNotFoundError:
+        # The first stamp may be created on a weekend for an already published
+        # session. Its original publication time cannot be inferred from this run.
+        if updated > session_close(day) + timedelta(hours=DEADLINE_HOURS):
+            first = None
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         pass
     data = {"schema_version": 1, "trading_date": market_session,
-            "updated_at": updated.isoformat(), "first_updated_at": first.isoformat(),
+            "updated_at": updated.isoformat(), "first_updated_at": first.isoformat() if first else None,
             "csv_sha256": digest, "row_count": count}
     temporary = path.with_suffix(".tmp")
     temporary.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
@@ -130,12 +139,14 @@ def inspect(directory=Path("data"), now=None):
             raise ValueError("Invalid schema")
         day = session_date(data["trading_date"])
         updated = aware_time(data["updated_at"])
-        first = aware_time(data["first_updated_at"])
+        first = aware_time(data["first_updated_at"]) if data["first_updated_at"] is not None else None
         count = data["row_count"]
         digest = data["csv_sha256"]
         if (type(count) is not int or not MIN_ROWS <= count <= MAX_ROWS
                 or not isinstance(digest, str) or not re.fullmatch(r"[a-f0-9]{64}", digest)
-                or not session_close(day) <= first <= updated <= now + CLOCK_SKEW
+                or not session_close(day) <= updated <= now + CLOCK_SKEW
+                or (first is not None and not session_close(day) <= first <= updated)
+                or (first is None and updated <= session_close(day) + timedelta(hours=DEADLINE_HOURS))
                 or day > expected or updated != updated_time(directory)):
             raise ValueError("Invalid status")
         actual_digest, actual_count = csv_identity(directory)
@@ -144,9 +155,11 @@ def inspect(directory=Path("data"), now=None):
     except (OSError, ValueError, TypeError, KeyError, AttributeError, csv.Error):
         return finish("invalid", "generation_invalid")
     report.update(data_session=day.isoformat(), updated_at=updated.isoformat(),
-                  first_updated_at=first.isoformat(), row_count=count)
+                  first_updated_at=first.isoformat() if first else None, row_count=count)
     if day < expected:
         return finish("waiting" if now < deadline else "stale", "session_behind")
+    if first is None:
+        return finish("baseline", "first_update_unverified")
     if first > deadline:
         return finish("late", "deadline_exceeded")
     return finish("ok", "current")
