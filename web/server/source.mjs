@@ -127,10 +127,22 @@ export async function referenceData(id,fetcher=fetch){
   return {earnings,companies}
 }
 
-// Only retrieve the archive when the authenticated user opens the weekly view.
-// The generation comes from the verified market reader, never from request parameters.
+// The weekly archive can be published after the daily generation. Resolve its own
+// immutable commit, then let the reader validate its dates against the daily session.
+let weeklyCommit=null,weeklyUntil=0
 export async function weeklySource(id,fetcher=fetch) {
   if(!/^[0-9a-f]{40}$/.test(id))throw Error('Invalid source')
-  return read('https://raw.githubusercontent.com/'+repo+'/'+id+'/data/weekly_discovery.json',
-    1500000,fetcher,AbortSignal.timeout(8000),true)
+  const signal=AbortSignal.timeout(8000)
+  let sha=fetcher===fetch && Date.now()<weeklyUntil?weeklyCommit:undefined
+  if(sha===undefined) {
+    const history=JSON.parse(await read('https://api.github.com/repos/'+repo+
+      '/commits?sha=main&path=data%2Fweekly_discovery.json&per_page=1',160000,fetcher,signal))
+    if(!Array.isArray(history) || history.length>1 || (history.length && !/^[0-9a-f]{40}$/.test(history[0]?.sha)))
+      throw Error('Invalid weekly history')
+    sha=history[0]?.sha??null
+    if(fetcher===fetch){weeklyCommit=sha;weeklyUntil=Date.now()+60000}
+  }
+  if(!sha)return null
+  return read('https://raw.githubusercontent.com/'+repo+'/'+sha+'/data/weekly_discovery.json',
+    1500000,fetcher,signal)
 }
