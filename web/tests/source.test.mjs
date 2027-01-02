@@ -30,7 +30,7 @@ function source({bad=false,skip=false,skipOlder=false}={}) {
     if(name==='daily_signals_cache.json')return Response.json(!i && bad?{}:Object.fromEntries(Object.keys(groups).map(k=>[k,[]])))
     if(name==='metadata_cache.json')return Response.json({T1:{name:'Example',industry:'Example',summary:'excluded'}})
     if(name==='momentum_cache.csv')return (skip && i===1)||(skipOlder && i===2)?new Response(null,{status:404}):new Response(ranks(price))
-    if(name==='stage2_indicators.json')return new Response(null,{status:404})
+    if(name==='mobile_extension.json' || name==='stage2_indicators.json')return new Response(null,{status:404})
     if(name==='market_regime.json')return new Response(null,{status:404})
     throw Error('unexpected URL')
   }
@@ -65,7 +65,7 @@ test('同じ世代の銘柄・指標を結合し、同率の順位変動を作�
   assert.equal(current.persistence.periods['1d'].length,0)
   assert.equal(ranking(current,before,'5d','top')[0].delta,null)
   assert.ok(calls.every(url=>url.startsWith('https://api.github.com/') ||
-    /\/[a-f0-9]{40}\/data\/(last_updated\.txt|indices_cache\.json|momentum_cache\.csv|daily_signals_cache\.json|metadata_cache\.json|stage2_indicators\.json|market_regime\.json)$/.test(url)))
+    /\/[a-f0-9]{40}\/data\/(last_updated\.txt|indices_cache\.json|momentum_cache\.csv|daily_signals_cache\.json|metadata_cache\.json|stage2_indicators\.json|market_regime\.json|mobile_extension\.json)$/.test(url)))
 })
 
 test('件数不足・重複・欠損・非数値の拒否と上位のみの短期間フィルター',()=>{
@@ -162,4 +162,64 @@ test('相場判定を同じ世代に接続し、取得失敗や別世代では�
   assert.equal(invalid.current.regime,null)
   assert.equal(invalid.current.regimeStatus,'invalid')
   assert.equal(invalid.failed,false)
+})
+
+function expanded(mode){
+  const {fetcher}=source()
+  const hash=s=>createHash('sha256').update(s).digest('hex')
+  return async(url,opts)=>{
+    if(url.endsWith('momentum_cache.csv'))return new Response(await (await fetcher(url,opts)).text()+'\n')
+    if(!url.endsWith('mobile_extension.json'))return fetcher(url,opts)
+    const i=Number(url.split('/')[5][0]),price=101-i
+    if(i && mode!=='full')return new Response(null,{status:404})
+    const date=['2026-12-31','2026-12-30','2026-12-29'][i]
+    const base=ranks(price)+'\n'
+    const extra=ranks(price,360).split('\n').slice(1).map(s=>s.replace(/^T/,'U')).join('\n')+'\n'
+    const rows={},members={}
+    for(let k=0;k<1000;k++){
+      const t=k<640?'T'+k:'U'+(k-640)
+      rows[t]={status:'ready',as_of:date,bars:252,price,sma50:99,sma150:98,sma200:97,
+        high52:105,low52:65,sma200_20d_ago:90,sma200_slope_pct:(97/90-1)*100,
+        return_1y:1,rs_rating:500.5/1000*99}
+      if(k>=640)members[t]={name:'Liquid '+t,industry:'Test',adv20:10000000}
+    }
+    const signals=Object.fromEntries(Object.keys(groups).map(k=>[k,[]]))
+    signals.Buy_Breakout.push({Ticker:mode==='wrongSignal'?'T1':'U1',Price:price,DailyPct:1,
+      Reason:'High',RVOL:2,RSI:60,BullScore:80,SMA50Dist:2,ADX:20,High50:99,MACD:0,MACD_Signal:0,Chandelier_Exit:90})
+    if(mode==='incomplete')delete members.U1
+    if(mode==='badRS')rows.U1.rs_rating=1
+    const stage={schema_version:1,trading_date:date,csv_sha256:hash(base+extra),rows,universe_count:1000,rs_count:1000}
+    return Response.json({schema:1,date,base:hash(mode==='stale'?'old':base),members,tail:extra,stage,signals})
+  }
+}
+
+test('追加分も同じ7期間の順位、売買シグナル、RSに入り、初日は順位差と連続判定を作らない',async()=>{
+  const {current,before,company}=await download({fetcher:expanded('first'),now})
+  assert.equal(current.added,360)
+  assert.equal(current.poolChanged,true)
+  assert.equal(current.stage2.rsCount,1000)
+  assert.equal(company.U1.name,'Liquid U1')
+  assert.equal(current.signals.Buy_Breakout[0].Ticker,'U1')
+  assert.equal(before,null)
+  assert.equal(current.persistence,null)
+  for(const period of fields){
+    assert.equal(current.rankings[period].bottom.length,1000)
+    assert.ok(ranking(current,before,period,'top').every(r=>!r.entered && r.delta===null))
+  }
+})
+
+test('3世代で拡大後の比較を再開し、追加ファイル不正時は元の母集団を維持',async()=>{
+  for(const mode of ['full','stale','incomplete','badRS','wrongSignal']){
+    const {current,before,failed}=await download({fetcher:expanded(mode),now})
+    assert.equal(failed,false)
+    assert.equal(before.comparable.length,mode==='full'?1000:640)
+    assert.ok(current.persistence)
+    if(mode==='full')assert.ok(current.stage2.rows.U1.previousChecks)
+    else {
+      assert.equal(current.added,0)
+      assert.equal(current.stocks.U1,undefined)
+      assert.equal(current.signals.Buy_Breakout.length,0)
+      assert.equal(current.rankings['1d'].bottom.length,640)
+    }
+  }
 })

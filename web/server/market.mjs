@@ -47,7 +47,7 @@ export function readStocks(csv) {
   return {stocks,rankings,ties}
 }
 
-function readSignals(raw,stocks) {
+export function readSignals(raw,stocks) {
   requireValid(Object.keys(raw).length===Object.keys(groups).length)
   return map(Object.keys(groups),group=>{
     const seen=new Set()
