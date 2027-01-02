@@ -1,0 +1,3 @@
+# Test-only packages. Keep shared dependencies consistent with the production lock.
+-c requirements.txt
+pytest==9.2.0

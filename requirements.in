@@ -1,0 +1,14 @@
+# Production dependencies. Regenerate requirements.txt after changes.
+streamlit
+yfinance
+pandas
+numpy
+matplotlib
+seaborn
+requests
+lxml
+plotly
+newspaper3k
+nltk
+deep-translator
+lxml_html_clean
