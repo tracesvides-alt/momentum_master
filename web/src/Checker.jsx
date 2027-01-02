@@ -1,0 +1,57 @@
+import React,{useState} from 'react'
+import {useMarket} from './Access.jsx'
+import {checkerRequest,sampleCheck} from './checker.mjs'
+import {usd} from './market.mjs'
+import './checker.css'
+
+const ratio=n=>Number.isFinite(n)?n.toLocaleString('ja-JP',{maximumFractionDigits:2})+'倍':'—'
+const cap=n=>Number.isFinite(n)?(n/1e8).toLocaleString('ja-JP',{maximumFractionDigits:2})+'億ドル':'—'
+
+function Drivers({items}) {
+  const cards=rows=>rows.map(({theme,impact},i)=><div className="driver" key={i}>
+    <strong>{theme}</strong><p>{impact}</p>
+  </div>)
+  return <>
+    <h3>成長材料</h3>
+    {items.length?<>{cards(items.slice(0,2))}
+      {items.length>2 && <details><summary>残りの{items.length-2}件を表示</summary>{cards(items.slice(2))}</details>}
+      <p className="subnote">Kobetsu 登録情報・確認日不明。最新の状況は企業の開示資料でご確認ください。</p>
+    </>:<p className="hint">登録された成長材料はありません。</p>}
+  </>
+}
+
+function Report({data,sample}) {
+  const {range,drivers,summary,earnings}=data
+  const facts=[['時価総額',cap(data.cap)],['予想PER',ratio(data.forwardPE)],
+    ['次回決算候補',earnings||'未確認'],['52週終値レンジ',range?'$'+usd(range[0])+' – $'+usd(range[1]):'—']]
+  return <section className="checker">
+    <p className="subnote">{sample?'サンプル・架空の数値　':''}日次基準日　{data.asOf}（米国）</p>
+    {data.snapshotDate && <p className="check-note">発掘日 {data.snapshotDate} の判定とは別に、最新の情報を表示します。</p>}
+    <h3>事業概要</h3>
+    {summary?<p className="check-summary">{summary}</p>:<p className="hint">事業概要を取得できていません。</p>}
+    <Drivers items={drivers}/>
+    <h3>主要指標</h3>
+    <div className="check-facts">{facts.map(([label,value])=><div key={label}><small>{label}</small><b>{value}</b></div>)}</div>
+    <p className="subnote">「—」は値を確認できない項目です。決算日は変更される場合があります。</p>
+  </section>
+}
+
+function CheckerView({request,children}) {
+  const {current}=useMarket()
+  const [open,set]=useState(false)
+  const weekly=request.context==='weekly'
+  return <>
+    <div className="segments check-tabs" role="group" aria-label="銘柄詳細の表示">
+      <button aria-pressed={!open} onClick={()=>set(false)}>{weekly?'発掘時':'現況'}</button>
+      <button aria-pressed={open} onClick={()=>set(true)}>{weekly?'最新の個別チェック':'個別チェック'}</button>
+    </div>
+    {open?<Report data={sampleCheck(request,current)} sample/>:children}
+  </>
+}
+
+export function CheckerTabs({ticker,context='daily',snapshotDate=null,children}) {
+  const {live,current}=useMarket()
+  if(live)return children
+  const request=checkerRequest(ticker,current.generation_id,context,snapshotDate)
+  return <CheckerView key={JSON.stringify(request)} request={request}>{children}</CheckerView>
+}
