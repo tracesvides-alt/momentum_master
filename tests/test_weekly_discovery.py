@@ -200,6 +200,17 @@ class WeeklyTests(unittest.TestCase):
         self.assertIn("EXTRA", w.published_symbols(folder))
         self.assertEqual(len(w.published_symbols(folder)), 708)
 
+    def test_published_only_uses_no_daily_download(self):
+        bars = series()
+        bars.iloc[-1] = [80., 500_000.]
+        params = {**self.args, "history":{}, "mobile":None, "published":set(self.history),
+                  "published_only":True, "benchmark":lambda:bars,
+                  "sessions":{"^GSPC":bars.index[-2:]}}
+        self.assertEqual(w.run(**params), "saved")
+        week = w.read_weeks(self.path)[0]
+        self.assertEqual(week["daily"], 707)
+        self.assertEqual([r["ticker"] for r in week["rows"]], ["EXTRA"])
+
     def test_replace_mixed_current_week_once(self):
         w.run(**self.args)
         weeks=w.read_weeks(self.path)

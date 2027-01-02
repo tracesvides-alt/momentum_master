@@ -264,7 +264,7 @@ def fetch_extra(symbols):
     return result or {}
 
 
-def run(history, sessions, metadata, mobile=None, *, published=None, now=None, path=PATH,
+def run(history, sessions, metadata, mobile=None, *, published=None, published_only=False, now=None, path=PATH,
         listing=load_directory, source=market_quotes, benchmark=fetch_spy, download=fetch_extra):
     due = week_end(now or datetime.now(NY))
     if due is None:
@@ -277,7 +277,9 @@ def run(history, sessions, metadata, mobile=None, *, published=None, now=None, p
         # Replace only the current week's old mixed-universe selection.
         weeks = weeks[:-1]
     index_days = [session_date(d) for d in sessions["^GSPC"][-2:]]
-    if len(index_days) != 2 or index_days[-1] != day or len(history) < 636:
+    if published_only and (published is None or len(published) < 636 or history or mobile):
+        raise ValueError("Published daily universe required")
+    if len(index_days) != 2 or index_days[-1] != day or (not published_only and len(history) < 636):
         raise ValueError("Incomplete daily generation")
     reference = observations(history.get("SPY"), ("Close",))
     if not reference or len(reference[0]) < 245 or reference[0][-2:] != index_days:
@@ -355,9 +357,28 @@ def run(history, sessions, metadata, mobile=None, *, published=None, now=None, p
               "universe": hashlib.sha256("\n".join(sorted(rows)).encode()).hexdigest(),
               "benchmark": "SPY", "spy21": change(reference[1], 21),
               "listed": len(names), "bulk": len(quotes), "bulkComplete": complete,
-              "daily": len(daily), "outside": len(outside), "eligible": len(rows),
+              "daily": len(published) if published_only else len(daily), "outside": len(outside), "eligible": len(rows),
               "counts": counts, "rows": choices}
     write_weeks(path, weeks + [record])
     print(f"Weekly discovery ready {day}: {len(rows)} eligible, {len(choices)} selected, "
           f"{len(outside)} external checks, {len(quotes)} bulk quotes")
     return "saved"
+
+def run_published():
+    """Screen against the committed daily universe without rebuilding daily data."""
+    published = published_symbols()
+    bars = fetch_spy()
+    if bars is None or len(bars) < 245:
+        raise ValueError("Insufficient SPY history")
+    metadata_path = Path("data/metadata_cache.json")
+    metadata = json.loads(metadata_path.read_bytes()) if metadata_path.exists() else {}
+    return run({}, {"^GSPC": bars.index[-2:]}, metadata, published=published,
+               published_only=True, benchmark=lambda: bars)
+
+
+if __name__ == "__main__":
+    try:
+        print("Published weekly discovery:", run_published())
+    except ValueError as exc:
+        print(f"::error::Weekly discovery validation: {exc}")
+        raise
