@@ -192,7 +192,8 @@ class WorkflowTests(unittest.TestCase):
             data = work / "data"
             data.mkdir()
             required = ("momentum_cache.csv", "history_cache.pkl", "daily_signals_cache.json",
-                        "metadata_cache.json", "indices_cache.json", "earnings_cache.json", "last_updated.txt")
+                        "metadata_cache.json", "indices_cache.json", "earnings_cache.json", "last_updated.txt",
+                        "daily_freshness.json")
             for name in (*required, "stage2_indicators.json", "not-for-publication.json"):
                 (data / name).write_text("fixture")
             (work / "watchlist.json").write_text("private fixture")

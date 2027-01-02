@@ -36,7 +36,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           required=(momentum_cache.csv history_cache.pkl daily_signals_cache.json
-            metadata_cache.json indices_cache.json earnings_cache.json last_updated.txt)
+            metadata_cache.json indices_cache.json earnings_cache.json last_updated.txt daily_freshness.json)
           optional=(trending_cache.json mobile_extension.json stage2_indicators.json
             market_regime.json weekly_discovery.json)
           for file in "${required[@]}"; do

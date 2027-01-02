@@ -15,7 +15,7 @@ from migration.quality import NEW_YORK
 
 REF = "refs/heads/automation/delivery-state"
 STATES = {"pending", "sent", "rejected", "unknown"}
-KINDS = {"market", "daily", "weekly", "signal", "quality"}
+KINDS = {"market", "daily", "weekly", "signal", "quality", "freshness"}
 WEBHOOK = re.compile(r"/api(?:/v[0-9]+)?/webhooks/([0-9]+)/([A-Za-z0-9._-]+)")
 HOSTS = {"discord.com", "discordapp.com", "canary.discord.com", "ptb.discord.com"}
 

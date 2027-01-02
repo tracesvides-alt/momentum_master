@@ -416,6 +416,13 @@ def main():
         except Exception:
             print("::warning::Market regime export unavailable.")
 
+        from migration.freshness import write_status
+        try:
+            write_status(market_session)
+        except (OSError, ValueError):
+            raise QualityError("freshness_stamp_invalid") from None
+        print("Saved data/daily_freshness.json")
+
         if os.getenv("GITHUB_OUTPUT"):
             with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as stream:
                 print(f"market_session={market_session}", file=stream)

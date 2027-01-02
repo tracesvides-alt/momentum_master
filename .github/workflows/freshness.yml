@@ -1,0 +1,37 @@
+name: Daily Data Freshness
+
+on:
+  schedule:
+    - cron: '30 0 * * *'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: momentum-freshness
+  cancel-in-progress: false
+
+jobs:
+  check-freshness:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: main
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649809c4678c61a1 # v6
+        with:
+          python-version: '3.11'
+      - name: Check published generation
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: python -m migration.freshness --report "$RUNNER_TEMP/freshness.json" --notify
+      - name: Preserve check report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: freshness-report
+          path: ${{ runner.temp }}/freshness.json
+          if-no-files-found: warn
+          retention-days: 30
