@@ -121,6 +121,30 @@ class FeatureTests(unittest.TestCase):
         self.assertEqual(list(selected), ["C"])
 
 
+    def test_price_extraction_and_retry_missing_symbols(self):
+        bars = series()
+        grouped = pd.concat({"AAA": bars, "BBB": bars * 2}, axis=1)
+        self.assertEqual(w.extract_prices(grouped, "BBB").iloc[-1]["Close"], 100.)
+        self.assertIsNone(w.extract_prices(grouped, "CCC"))
+        self.assertIsNone(w.extract_prices(bars, "AAA"))
+        self.assertIsNotNone(w.extract_prices(bars, "AAA", single=True))
+        calls = []
+        def fetch(symbols, **kwargs):
+            calls.append(list(symbols))
+            return pd.concat({"AAA": bars}, axis=1) if len(calls) == 1 else bars
+        result = w.fetch_extra(["AAA", "BBB"], fetch=fetch, pause=lambda _:None)
+        self.assertEqual(set(result), {"AAA", "BBB"})
+        self.assertEqual(calls, [["AAA", "BBB"], ["BBB"]])
+
+    def test_zero_historical_volume_is_valid(self):
+        bars = series()
+        bars.loc[bars.index[:-1], "Volume"] = 0
+        bars.iloc[-1, 1] = 5_000_000
+        state, item = w.analyze(bars, reference(series()))
+        self.assertEqual(state, "eligible")
+        self.assertIsNone(item["rvol"])
+
+
 class WeeklyTests(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -210,6 +234,35 @@ class WeeklyTests(unittest.TestCase):
         week = w.read_weeks(self.path)[0]
         self.assertEqual(week["daily"], 707)
         self.assertEqual([r["ticker"] for r in week["rows"]], ["EXTRA"])
+
+    def test_liquidity_exclusion_is_not_download_failure(self):
+        bars = series()
+        bars.iloc[-1] = [80., 500_000.]
+        symbols = [f"E{i}" for i in range(10)]
+        names = {**self.names, **dict.fromkeys(symbols, "Company")}
+        extras = {t: (bars if i < 6 else bars.assign(Volume=100))
+                  for i,t in enumerate(symbols)}
+        params = {**self.args, "history":{}, "mobile":None, "published":set(self.history),
+                  "published_only":True, "benchmark":lambda:series(),
+                  "sessions":{"^GSPC":bars.index[-2:]},
+                  "listing":lambda:("2026-12-31",names), "source":lambda:[],
+                  "download":lambda _:extras}
+        self.assertEqual(w.run(**params), "saved")
+        self.path.unlink()
+        extras = {t: bars for t in symbols[:6]}
+        with self.assertRaisesRegex(ValueError, "Insufficient weekly coverage"):
+            w.run(**params)
+        self.assertFalse(self.path.exists())
+
+    def test_daily_coverage_cannot_hide_external_download_failure(self):
+        symbols = [f"E{i}" for i in range(10)]
+        names = {**self.names, **dict.fromkeys(symbols, "Company")}
+        params = {**self.args, "mobile":None, "published":set(self.history),
+                  "listing":lambda:("2026-12-31",names), "source":lambda:[],
+                  "download":lambda _:{"E0":series()}}
+        with self.assertRaisesRegex(ValueError, "Insufficient weekly coverage"):
+            w.run(**params)
+        self.assertFalse(self.path.exists())
 
     def test_replace_mixed_current_week_once(self):
         w.run(**self.args)
