@@ -133,6 +133,7 @@ class WeeklyTests(unittest.TestCase):
         other.iloc[-1] = [80., 500_000.]
         self.args = dict(history=self.history, sessions={"^GSPC":base.index[-2:]},
                          metadata={"B1":{"name":"Name","summary":"NEVER_COPY"}},
+                         mobile=("2026-12-31", self.names, {}, {}, {"trading_date":"2026-12-31","rows":{}}),
                          path=self.path, now=datetime(2027,1,2,21,tzinfo=timezone.utc),
                          listing=lambda:("2026-12-31", self.names),
                          source=lambda: [("EXTRA", {"regularMarketChangePercent":60})],
@@ -144,8 +145,10 @@ class WeeklyTests(unittest.TestCase):
         self.assertNotIn(b"NEVER_COPY",raw)
         week, = w.read_weeks(self.path)
         self.assertEqual(week["date"], "2026-12-31")
-        self.assertEqual(week["eligible"], 708)
-        self.assertEqual(len(week["rows"]),30)
+        self.assertEqual(week["eligible"], 1)
+        self.assertEqual(week["selectionScope"], "outside_daily")
+        self.assertEqual(len(week["rows"]),1)
+        self.assertEqual({r["ticker"] for r in week["rows"]}, {"EXTRA"})
         top = week["rows"][0]
         self.assertEqual((top["ticker"], top["state"], top["source"]), ("EXTRA","unknown","directory"))
         self.assertIsNone(top["stage2"])
@@ -172,10 +175,25 @@ class WeeklyTests(unittest.TestCase):
     def test_invalid_benchmark_or_failed_external_does_not_publish(self):
         for override in [dict(benchmark=lambda:series().iloc[:-1]),dict(download=lambda _:{}),
                          dict(history={**self.history, "B0.1":series(), "B0-1":series()},
-                              listing=lambda:("2026-12-31",{**self.names,"B0-1":"test"}))]:
+                              mobile=("2026-12-31",{**self.names,"B0-1":"test"},{},{},
+                                      {"trading_date":"2026-12-31","rows":{}}))]:
             with self.assertRaises(ValueError):
                 w.run(**{**self.args, **override})
         self.assertFalse(self.path.exists())
+
+    def test_missing_daily_extension_cannot_publish(self):
+        with self.assertRaisesRegex(ValueError, "Complete daily universe"):
+            w.run(**{**self.args,"mobile":None})
+        self.assertFalse(self.path.exists())
+
+    def test_replace_mixed_current_week_once(self):
+        w.run(**self.args)
+        weeks=w.read_weeks(self.path)
+        weeks[-1].pop("selectionScope")
+        w.write_weeks(self.path,weeks)
+        self.assertEqual(w.run(**self.args),"saved")
+        self.assertEqual(len(w.read_weeks(self.path)),1)
+        self.assertEqual(w.run(**self.args),"already recorded")
 
     def test_weekday_makes_no_calls(self):
         self.assertEqual(w.run(**{**self.args,"now":datetime(2027,1,5,21,tzinfo=timezone.utc),
@@ -207,14 +225,15 @@ class WeeklyTests(unittest.TestCase):
             stage = {"trading_date":day, "rows":{}}
             params = {**self.args, "now":datetime.fromisoformat(now), "history":history,
                       "sessions":{"^GSPC":bars.index[-2:]}, "benchmark":lambda:bars,
-                      "mobile":(day,names,extras,{},stage), "listing":Mock(side_effect=AssertionError),
-                      "source":lambda:[("B1",{})],"download":Mock(side_effect=AssertionError)}
+                      "mobile":(day,{**names,"EXTRA":"EXTRA"},extras,{},stage), "listing":Mock(side_effect=AssertionError),
+                      "source":lambda:[("EXTRA",{})],"download":lambda ts:{"EXTRA":bars},
+                      "listing":lambda:(day,{**names,"EXTRA":"EXTRA"})}
             self.assertEqual(w.run(**params),"saved")
             self.assertEqual(len(history),707)
             self.assertEqual(len(extras),293)
         run_day("2026-12-31","2027-01-02T21:00Z")
         run_day("2027-01-08","2027-01-08T21:00Z")
         first,second = w.read_weeks(self.path)
-        self.assertEqual(second["eligible"],1000)
+        self.assertEqual(second["eligible"],1)
         self.assertTrue(all(r["state"]=="continuing" and r["streak"]==2 and r["first"]==first["date"]
                             for r in second["rows"]))

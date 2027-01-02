@@ -34,11 +34,14 @@ export function parseArchive(raw,asOf) {
   const weeks=data.weeks.map(({date,friday,eligible,bulkComplete,rows,benchmark,spy21})=>{
     check(day(friday) && new Date(friday).getUTCDay()===5 && friday>last && day(date) && date<=asOf)
     check(date===previous(new Date(Date.parse(friday)+86400000).toISOString().slice(0,10)))
+    const scope=data.weeks.find(w=>w.friday===friday)?.selectionScope
+    check(scope===undefined || scope==='outside_daily')
     check(benchmark==='SPY' && number(spy21) && typeof bulkComplete==='boolean' &&
-      Number.isSafeInteger(eligible) && eligible>=200 && eligible<=100000)
+      Number.isSafeInteger(eligible) && (scope==='outside_daily'?eligible>=1 && eligible<=120:eligible>=200 && eligible<=100000))
     check(Array.isArray(rows) && rows.length<=30 && new Set(rows.map(r=>r.ticker)).size===rows.length)
     last=friday
-    return {date,friday,eligible,bulkComplete,spy21,rows:rows.map(r=>candidate(r,date))}
+    if(scope==='outside_daily')check(rows.every(r=>r.source==='directory'))
+    return {date,friday,eligible,bulkComplete,spy21,scope:scope??'mixed',rows:rows.map(r=>candidate(r,date))}
   })
   // A missing Friday publication must not look like a fresh selection.
   const stale=Date.parse(asOf)>=Date.parse(last)+7*86400000

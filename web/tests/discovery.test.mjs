@@ -62,3 +62,11 @@ test('週次ファイルは日次と独立したコミットから取得し、�
   await assert.rejects(weeklySource(id,u=>u.startsWith('https://api.github.com/')?
     Response.json([{sha:weekly}]):new Response('a'.repeat(1500001))))
 })
+
+test('新方式は日次対象外だけを受け入れ、旧方式の履歴を識別する',()=>{
+  const scoped={...week,selectionScope:'outside_daily',eligible:120}
+  assert.equal(parse([{...scoped,rows:[row]}]).weeks[0].scope,'outside_daily')
+  assert.equal(parse([week]).weeks[0].scope,'mixed')
+  assert.throws(()=>parse([{...scoped,rows:[{...row,source:'daily'}]}]))
+  assert.throws(()=>parse([{...scoped,eligible:121}]))
+})
