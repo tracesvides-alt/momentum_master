@@ -49,11 +49,22 @@ def build(history, sessions, vix_history, csv_sha256):
 
 
 def export_safely(history, sessions, csv_path=Path("data/momentum_cache.csv"),
-                  path=Path("data/market_regime.json"), fetch_vix=None):
+                  path=Path("data/market_regime.json"), fetch_vix=None, fetch_spy=None):
     """Failure here must not interrupt the existing batch or its notifications."""
     temporary = None
     try:
         digest = hashlib.sha256(Path(csv_path).read_bytes()).hexdigest()
+        # The daily ranking universe need not contain SPY. Never add it to the
+        # shared history, which also drives ranking and signal generation.
+        if build(history, sessions, None, digest).get("reason") == "spy_unavailable":
+            try:
+                if fetch_spy is None:
+                    import yfinance as yf
+                    fetch_spy = lambda: yf.Ticker("SPY").history(
+                        period="1y", auto_adjust=True, timeout=12)
+                history = {**history, "SPY": fetch_spy()}
+            except Exception:
+                history = {**history, "SPY": None}
         try:
             if fetch_vix is None:
                 import yfinance as yf
