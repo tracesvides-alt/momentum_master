@@ -146,3 +146,16 @@ export async function weeklySource(id,fetcher=fetch) {
   return read('https://raw.githubusercontent.com/'+repo+'/'+sha+'/data/weekly_discovery.json',
     1500000,fetcher,signal)
 }
+
+// Fetch only public, version-pinned inputs. No symbol appears in the GitHub request.
+export async function checkerCSV(id,fetcher=fetch) {
+  if(!/^[0-9a-f]{40}$/.test(id))throw Error('Invalid source')
+  return read('https://raw.githubusercontent.com/'+repo+'/'+id+'/data/momentum_cache.csv',
+    limits['momentum_cache.csv'],fetcher,AbortSignal.timeout(4500))
+}
+
+export const driverVersion='3ad4d25a5cfbb919ff075e5d49b2642e2bec67b5'
+export async function driverSource(fetcher=fetch) {
+  return read('https://raw.githubusercontent.com/tracesvides-alt/kobetsu/'+driverVersion+
+    '/growth_drivers_db.json',1500000,fetcher,AbortSignal.timeout(4500))
+}

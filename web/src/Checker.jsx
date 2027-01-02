@@ -1,6 +1,6 @@
-import React,{useState} from 'react'
+import React,{useEffect,useState} from 'react'
 import {useMarket} from './Access.jsx'
-import {checkerRequest,sampleCheck} from './checker.mjs'
+import {checkerRequest,matchesChecker,sampleCheck} from './checker.mjs'
 import {usd} from './market.mjs'
 import './checker.css'
 
@@ -20,24 +20,59 @@ function Drivers({items}) {
   </>
 }
 
-function Report({data,sample}) {
+function Report({data,sample,retry}) {
   const {range,drivers,summary,earnings}=data
-  const facts=[['時価総額',cap(data.cap)],['予想PER',ratio(data.forwardPE)],
-    ['次回決算候補',earnings||'未確認'],['52週終値レンジ',range?'$'+usd(range[0])+' – $'+usd(range[1]):'—']]
+  const facts=data.etf?[]:[['時価総額',cap(data.cap)],['予想PER',ratio(data.forwardPE)],
+    ['次回決算候補',earnings||'未確認']]
+  facts.push(['52週終値レンジ',range?'$'+usd(range[0])+' – $'+usd(range[1]):'—'])
   return <section className="checker">
     <p className="subnote">{sample?'サンプル・架空の数値　':''}日次基準日　{data.asOf}（米国）</p>
     {data.snapshotDate && <p className="check-note">発掘日 {data.snapshotDate} の判定とは別に、最新の情報を表示します。</p>}
+    {!!data.issues?.length && <div className="check-note" role="status">一部の情報を取得できませんでした。<button onClick={retry}>再試行</button></div>}
+    {data.etf?<p className="hint">テーマETFのため企業向け指標は対象外です。</p>:<>
     <h3>事業概要</h3>
     {summary?<p className="check-summary">{summary}</p>:<p className="hint">事業概要を取得できていません。</p>}
-    <Drivers items={drivers}/>
+    {!sample && summary && <p className="subnote">日次データ・原文抜粋</p>}
+    {data.issues?.includes('drivers')?<p className="hint">成長材料の取得に失敗しました。</p>:<Drivers items={drivers}/>}
+    </>}
     <h3>主要指標</h3>
     <div className="check-facts">{facts.map(([label,value])=><div key={label}><small>{label}</small><b>{value}</b></div>)}</div>
     <p className="subnote">「—」は値を確認できない項目です。決算日は変更される場合があります。</p>
   </section>
 }
 
+function Connected({request,date}) {
+  const [state,set]=useState(null)
+  const [attempt,retry]=useState(0)
+  const {ticker,generation,context,snapshotDate}=request
+  useEffect(()=>{
+    const controller=new AbortController()
+    const input=checkerRequest(ticker,generation,context,snapshotDate)
+    async function load(){
+      try{
+        const result=await fetch('/api/checker',{method:'PUT',mode:'same-origin',credentials:'same-origin',
+          cache:'no-store',redirect:'error',headers:{'Content-Type':'application/json'},
+          signal:AbortSignal.any([controller.signal,AbortSignal.timeout(22000)]),body:JSON.stringify(input)})
+        const data=result.ok?await result.json():null
+        if(controller.signal.aborted)return
+        if(!result.ok)return set({error:result.status})
+        set(matchesChecker(data,input,date)?{data}:{error:409})
+      }catch{if(!controller.signal.aborted)set({error:503})}
+    }
+    load()
+    return ()=>controller.abort()
+  },[ticker,generation,context,snapshotDate,date,attempt])
+  const again=()=>{set(null);retry(n=>n+1)}
+  if(!state)return <p className="hint" role="status">企業情報を取得中…</p>
+  if(state.data)return <Report data={state.data} retry={again}/>
+  const reasons={401:'接続の期限が切れました。設定から再接続してください。',409:'日次データが更新されました。一覧を更新してください。',
+    404:'現在はこの銘柄を確認できません。一覧を更新してください。'}
+  return <div className="check-note" role="status">{reasons[state.error]||'企業情報を取得できませんでした。'}
+    <button onClick={again}>再試行</button></div>
+}
+
 function CheckerView({request,children}) {
-  const {current}=useMarket()
+  const {current,live}=useMarket()
   const [open,set]=useState(false)
   const weekly=request.context==='weekly'
   return <>
@@ -45,13 +80,14 @@ function CheckerView({request,children}) {
       <button aria-pressed={!open} onClick={()=>set(false)}>{weekly?'発掘時':'現況'}</button>
       <button aria-pressed={open} onClick={()=>set(true)}>{weekly?'最新の個別チェック':'個別チェック'}</button>
     </div>
-    {open?<Report data={sampleCheck(request,current)} sample/>:children}
+    {!open?children:live?<Connected request={request} date={current.trading_date}/>:
+      <Report data={sampleCheck(request,current)} sample/>}
   </>
 }
 
 export function CheckerTabs({ticker,context='daily',snapshotDate=null,children}) {
-  const {live,current}=useMarket()
-  if(live)return children
+  const {live,current,checkerEnabled}=useMarket()
+  if(live && !checkerEnabled)return children
   const request=checkerRequest(ticker,current.generation_id,context,snapshotDate)
   return <CheckerView key={JSON.stringify(request)} request={request}>{children}</CheckerView>
 }
