@@ -126,3 +126,11 @@ export async function referenceData(id,fetcher=fetch){
   const [earnings,companies]=await Promise.all([file('earnings_cache.json',250000),file('metadata_cache.json',2500000)])
   return {earnings,companies}
 }
+
+// Only retrieve the archive when the authenticated user opens the weekly view.
+// The generation comes from the verified market reader, never from request parameters.
+export async function weeklySource(id,fetcher=fetch) {
+  if(!/^[0-9a-f]{40}$/.test(id))throw Error('Invalid source')
+  return read('https://raw.githubusercontent.com/'+repo+'/'+id+'/data/weekly_discovery.json',
+    1500000,fetcher,AbortSignal.timeout(8000),true)
+}

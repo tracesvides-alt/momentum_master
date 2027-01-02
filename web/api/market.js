@@ -1,12 +1,18 @@
 import {canSync} from '../server/sync.mjs'
 import {ownerRoute} from '../server/owner.mjs'
-import {makeReader} from '../server/source.mjs'
+import {parseArchive} from '../server/discovery.mjs'
+import {makeReader,weeklySource} from '../server/source.mjs'
 import initial from '../server/initial.mjs'
 
-export function endpoint(env,read,clock=Date.now) {
-  return ownerRoute({env,clock,session:true},async(req,expires)=>({
-    status:200,body:{...await read(),expires,syncedFavorites:canSync(env)}
-  }))
+export function endpoint(env,read,clock=Date.now,archive=weeklySource) {
+  return ownerRoute({env,clock,session:true},async(req,expires)=>{
+    const market=await read()
+    if(req.headers['x-mm-view']==='weekly') {
+      const {generation_id:id,trading_date:date}=market.current
+      return {status:200,body:{generation:id,...parseArchive(await archive(id),date)}}
+    }
+    return {status:200,body:{...market,expires,syncedFavorites:canSync(env)}}
+  })
 }
 
 export default endpoint(process.env,makeReader({initial}))

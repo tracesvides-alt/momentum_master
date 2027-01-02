@@ -20,8 +20,7 @@ export function StageScreen({detail}) {
   const options=filters.map(key=>({key,name:key==='all'?'すべて':labels[key],
     items:key==='all'?rows:rows.filter(r=>r.state===key)}))
   const visible=options.find(o=>o.key===filter).items
-  return <section className="page stage-page">
-    <h1>銘柄分析</h1>
+  return <section>
     <div className="section-title"><h2><ScanLine size={19}/>ステージ2候補</h2>
       <span className="stage-date">{!live && 'サンプル · '}{current.trading_date}</span></div>
     <p className="hint">上昇トレンドと相対強度の5条件を満たした銘柄です。</p>
