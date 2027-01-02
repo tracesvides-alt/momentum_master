@@ -61,7 +61,7 @@ function Connected({request,date}) {
       const headers={'Content-Type':'application/json'}
       if(extra)headers['X-MM-View']='profile'
       const result=await fetch('/api/checker',{method:'PUT',mode:'same-origin',credentials:'same-origin',
-        cache:'no-store',redirect:'error',headers,signal:AbortSignal.any([controller.signal,AbortSignal.timeout(22000)]),
+        cache:'no-store',redirect:'error',headers,signal:AbortSignal.any([controller.signal,AbortSignal.timeout(32000)]),
         body:JSON.stringify(input)})
       if(!result.ok)throw result.status
       const data=await result.json()

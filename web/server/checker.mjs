@@ -42,14 +42,14 @@ function readDrivers(raw) {
 }
 
 // Single-generation caches are limited to public source files. Retry partial reads quickly.
-function shared(load,clock) {
+function shared(load,clock,ttl=3600000) {
   let last
   return id=>{
     if(!last || last.id!==id || clock()>=last.until) {
       const item={id,until:Infinity}
       item.result=Promise.resolve().then(()=>load(id)).catch(()=>null).then(value=>{
         const failed=!value || value.earnings===null || value.companies===null
-        item.until=clock()+(failed?30000:3600000)
+        item.until=clock()+(failed?15000:ttl)
         return value
       })
       last=item
@@ -58,21 +58,26 @@ function shared(load,clock) {
   }
 }
 
-export function checkerService({market,collection,archive=weeklySource,reference=referenceData,
+export function checkerService({market,collection,
+  archive=id=>weeklySource(id,fetch,15000),reference=id=>referenceData(id,fetch,10000),
   csv=checkerCSV,drivers=driverSource,clock=Date.now,lookup,privateQuotes=false}) {
   const fundamentals=shared(async id=>readFundamentals(await csv(id)),clock)
   const metadata=shared(reference,clock)
+  // The weekly view and the supplement must both check the selected week's membership.
+  // Reuse only the public archive, never a previous authorization result.
+  const weekly=shared(archive,clock,60000)
   const growth=shared(async()=>readDrivers(await drivers()),clock)
   return async (request,extra=false)=>{
     if(!validRequest(request))return {status:400}
     const {ticker:t,generation:id,context,snapshotDate}=request
-    const {current}=await market()
+    const [{current},rawWeek]=await Promise.all([market(),context==='weekly'?weekly(id):null])
     const asOf=current.trading_date
     if(id!==current.generation_id)return {status:409}
     const daily=Object.hasOwn(current.stocks,t)
     if(context==='daily' && !daily)return {status:404}
     if(context==='weekly'){
-      const week=parseArchive(await archive(id),asOf).weeks.find(w=>w.date===snapshotDate)
+      if(!rawWeek)return {status:503}
+      const week=parseArchive(rawWeek,asOf).weeks.find(w=>w.date===snapshotDate)
       if(!week?.rows.some(r=>r.ticker===t))return {status:404}
     }
     if(context==='personal'){
