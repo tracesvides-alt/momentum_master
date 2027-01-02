@@ -93,6 +93,13 @@ def fetch_metadata_batch(tickers):
 
 def main():
     print(f"Starting Data Update: {datetime.now()}")
+    # Preserve the published universe before replacing local daily files.
+    published = None
+    try:
+        from weekly_discovery import published_symbols
+        published = published_symbols()
+    except Exception as exc:
+        print(f"::warning::Published universe unavailable ({type(exc).__name__}).")
     
     # 1. 候補取得
     print("Fetching Candidates...")
@@ -370,7 +377,7 @@ def main():
 
         try:
             from weekly_discovery import run as discover
-            discover(history_dict, index_sessions, metadata, mobile)
+            discover(history_dict, index_sessions, metadata, mobile, published=published)
         except Exception as exc:
             print(f"::warning::Weekly discovery skipped ({type(exc).__name__}). Previous week retained.")
 

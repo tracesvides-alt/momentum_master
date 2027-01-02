@@ -1,6 +1,7 @@
 """Weekly public-market candidates. No holdings, notification access or live orders."""
 from datetime import date, datetime, timedelta
 import hashlib
+import csv
 import json
 import math
 from pathlib import Path
@@ -58,6 +59,25 @@ def read_weeks(path):
             seen.add(t)
         previous = end
     return weeks
+
+
+def published_symbols(folder=Path("data")):
+    """Read the published daily universe before update_data overwrites its files."""
+    base = folder / "momentum_cache.csv"
+    with base.open(encoding="utf-8-sig", newline="") as stream:
+        symbols = {normalize(row["Ticker"]) for row in csv.DictReader(stream)}
+    if len(symbols) < 636 or not all(SYMBOL.fullmatch(t) for t in symbols):
+        raise ValueError("Invalid published base")
+    extension = folder / "mobile_extension.json"
+    if extension.exists():
+        data = json.loads(extension.read_bytes())
+        if data["schema"] != 1 or not isinstance(data["members"], dict):
+            raise ValueError("Invalid published extension")
+        extra = {normalize(t) for t in data["members"]}
+        if not all(SYMBOL.fullmatch(t) for t in extra):
+            raise ValueError("Invalid published symbols")
+        symbols.update(extra)
+    return symbols
 
 
 def daily_priority(day, base=(), path=PATH):
@@ -244,7 +264,7 @@ def fetch_extra(symbols):
     return result or {}
 
 
-def run(history, sessions, metadata, mobile=None, *, now=None, path=PATH,
+def run(history, sessions, metadata, mobile=None, *, published=None, now=None, path=PATH,
         listing=load_directory, source=market_quotes, benchmark=fetch_spy, download=fetch_extra):
     due = week_end(now or datetime.now(NY))
     if due is None:
@@ -272,7 +292,7 @@ def run(history, sessions, metadata, mobile=None, *, now=None, path=PATH,
     else:
         stamp, names = listing()
         added, members, stage = {}, {}, {}
-    if mobile is None and len(history) < 1000:
+    if mobile is None and published is None and len(history) < 1000:
         raise ValueError("Complete daily universe required for exclusion")
     if abs((date.fromisoformat(stamp) - day).days) > 7:
         raise ValueError("Stale listing date")
@@ -298,7 +318,8 @@ def run(history, sessions, metadata, mobile=None, *, now=None, path=PATH,
         print("::warning::Weekly quotes incomplete, using a rotating directory sample.")
         quotes.clear()
     last = [r["ticker"] for r in weeks[-1]["rows"]] if weeks else []
-    outside = shortlist(names, daily.keys(), last, quotes, friday)
+    excluded = set(daily) | {normalize(t) for t in (published or ())}
+    outside = shortlist(names, excluded, last, quotes, friday)
     extra = download(outside) if outside else {}
     pool = {**daily, **{t: extra.get(t) for t in outside}}
     counts, rows, fresh = {}, {}, 0

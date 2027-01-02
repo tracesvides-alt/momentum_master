@@ -186,6 +186,20 @@ class WeeklyTests(unittest.TestCase):
             w.run(**{**self.args,"mobile":None})
         self.assertFalse(self.path.exists())
 
+    def test_published_symbols_excluded_when_mobile_export_fails(self):
+        self.assertEqual(w.run(**{**self.args, "mobile":None, "published":set(self.history)}), "saved")
+        self.path.unlink()
+        with self.assertRaises(ValueError):
+            w.run(**{**self.args, "mobile":None, "published":set(self.history) | {"EXTRA"}})
+        self.assertFalse(self.path.exists())
+
+    def test_published_extension_is_included_in_exclusion(self):
+        folder = self.path.parent
+        (folder / "momentum_cache.csv").write_text("Ticker\n" + "\n".join(self.history))
+        (folder / "mobile_extension.json").write_text(json.dumps({"schema":1,"members":{"EXTRA":{}}}))
+        self.assertIn("EXTRA", w.published_symbols(folder))
+        self.assertEqual(len(w.published_symbols(folder)), 708)
+
     def test_replace_mixed_current_week_once(self):
         w.run(**self.args)
         weeks=w.read_weeks(self.path)
