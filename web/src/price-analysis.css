@@ -1,0 +1,28 @@
+.check-sections {display:flex;gap:18px;border-bottom:var(--border);margin:0 0 14px}
+.check-sections button {min-height:44px;color:var(--sub);font-size:14px;font-weight:650;border-bottom:3px solid transparent}
+.check-sections button[aria-pressed=true] {border-color:var(--accent);color:var(--accent)}
+.price-report {font-size:14px;line-height:1.6}
+.price-lead {display:grid;grid-template-columns:1fr 1fr;background:var(--active);padding:14px 12px;border-radius:14px;margin:12px 0 6px}
+.price-lead>div+div {padding-left:12px;border-left:1px solid var(--accent)}
+.price-lead small {font-size:12px;color:var(--sub)}
+.price-lead strong {display:block;color:var(--accent);font-size:16px}
+.price-report details {border:var(--border);border-radius:14px;padding:0 12px;margin:10px 0}
+.price-report details[open] {padding-bottom:14px}
+.price-report summary {display:flex;align-items:center;gap:5px;min-height:52px;color:var(--ink);list-style:none}
+.price-report summary::-webkit-details-marker {display:none}
+.price-report summary span {margin-left:auto;font-size:13px;color:var(--accent);text-align:right}
+.price-report summary:after {content:'＋';color:var(--sub)}
+.price-report details[open] summary:after {content:'−'}
+.price-report h4 {margin:14px 0 5px}
+.price-report .price-facts,.price-checks {padding:0;margin:4px 0 10px;font-size:13px}
+.price-report .price-facts>div,.price-checks li {display:flex;justify-content:space-between;align-items:center;gap:7px;padding:9px 0;border-bottom:var(--border)}
+.price-report .price-facts dt {flex-shrink:1;color:var(--sub)}
+.price-report .price-facts dd {margin:0;font-weight:650;text-align:right}
+.price-checks small {display:block;color:var(--sub);font-size:12px}
+.price-checks b {color:var(--sub);flex:none;font-size:12px}
+.price-checks b[data-pass=true] {color:var(--up)}
+.price-checks b[data-pass=false] {color:var(--down)}
+.rs-table {width:100%;text-align:right;font-size:13px;border-collapse:collapse;margin-bottom:10px}
+.rs-table th,.rs-table td {padding:8px 1px;border-bottom:var(--border)}
+.rs-table th:first-child {text-align:left}
+@media(max-width:380px){.rs-table {font-size:12px}.price-lead strong {font-size:15px}}
