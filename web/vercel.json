@@ -1,6 +1,6 @@
 {
-  "crons": [{"path":"/api/analysis","schedule":"0 6 * * *"}],
-  "functions": {"api/analysis.js":{"maxDuration":300}},
+  "crons": [{"path":"/api/analysis","schedule":"0 6 * * *"},{"path":"/api/listings","schedule":"17 8 * * *"}],
+  "functions": {"api/analysis.js":{"maxDuration":300},"api/listings.js":{"maxDuration":90}},
   "framework": "vite",
   "headers": [
     {

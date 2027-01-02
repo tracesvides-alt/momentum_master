@@ -22,3 +22,17 @@ if (process.env.VERCEL_ENV==='production') {
     Object.values(current.signals).map(a=>a.length).join('/'),'signals',before?'with previous ranks':'without previous ranks')
   await writeFile('server/initial.mjs','export default '+JSON.stringify(result)+'\n')
 }
+
+// Bootstrap the separate, private market directory on the first production build.
+// Monthly refreshes and retries run independently of the personal analysis cron.
+if(process.env.VERCEL_ENV==='production'){
+  const {refreshListings}=await import('../server/listings.mjs')
+  try{
+    const {updated,counts,sourceDate,supplement}=await refreshListings()
+    console.log('US directory verified',updated?'refreshed':'current',counts.total,
+      counts.stock,counts.etf,sourceDate||'',supplement||'')
+  }catch(error){
+    const codes=['header','footer','date','columns','row','duplicate','coverage','turnover','download','size','rollback','storage','state']
+    console.warn('US directory pending',codes.includes(error.message)?error.message:'connection or storage')
+  }
+}
