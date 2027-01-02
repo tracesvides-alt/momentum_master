@@ -906,7 +906,7 @@ def get_momentum_candidates(mode="hybrid"):
 
     return list(all_candidates)
 
-def calculate_momentum_metrics(tickers):
+def calculate_momentum_metrics(tickers, *, include_fundamentals=True):
     """
     Calculates detailed metrics for the given tickers.
     Optimized for batch processing (offline).
@@ -1167,7 +1167,7 @@ def calculate_momentum_metrics(tickers):
             continue
 
     # --- Fetch Fundamentals (ShortRatio + Crash Risk Indicators) for valid tickers ---
-    if stats_list:
+    if stats_list and include_fundamentals:
         valid_tickers = [m['Ticker'] for m in stats_list]
         
         def get_fund(tick):
