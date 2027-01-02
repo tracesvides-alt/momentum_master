@@ -9,6 +9,7 @@
 - 日次公開時に `data/daily_freshness.json` を `last_updated.txt`、CSVと同じコミットに保存する。取引日、生成時刻、同一取引日の初回生成時刻、CSVのSHA-256と件数を記録する。同日再生成では初回時刻を維持する。
 - 生成時刻は公開直前の処理時刻で、GitHubへの保存完了時刻は示さない。公開が監視より後になった場合は監視時点の遅延として扱う。公開時刻の確認には日次処理のActionsログを使用する。
 - `ok` は取引日と生成内容が一致し、初回生成が期限内の状態。 `waiting` は期限前、`missing` は記録欠落、`invalid` は記録・時刻・CSVの不一致、`stale` は取引日の遅れ、`late` は初回生成の期限超過、`unavailable` は暦などを判定できない状態。異常はジョブを失敗させる。
+- 導入後の最初の記録が期限後の場合、過去の初回生成時刻は確認できないため `baseline` とする。取引日とCSVの整合は確認済み。次の取引日から初回生成時刻を判定する。
 
 暦の確認には[NYSEの取引時間と休場日](https://www.nyse.com/trade/hours-calendars)を使う。更新時は `migration/quality.py` と `web/server/sessions.mjs` を揃える。
 

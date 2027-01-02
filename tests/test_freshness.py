@@ -62,11 +62,22 @@ class FreshnessTests(unittest.TestCase):
         self.assertEqual(f.inspect(self.directory, utc("2027-01-05T00:30:00"))["status"], "late")
 
     def test_repeated_generation_preserves_first_update(self):
+        self.stamp("2026-12-30", utc("2026-12-30T21:10:00"))
         first = self.stamp("2026-12-31", utc("2027-01-01T00:01:00"))
         second = self.stamp("2026-12-31", utc("2027-01-02T12:00:00"))
         self.assertEqual(first["first_updated_at"], second["first_updated_at"])
         self.assertNotEqual(first["updated_at"], second["updated_at"])
         self.assertEqual(f.inspect(self.directory, utc("2027-01-02T12:01:00"))["status"], "late")
+
+    def test_initial_weekend_stamp_does_not_invent_a_late_first_update(self):
+        first = self.stamp("2026-12-31", utc("2027-01-02T21:00:00"))
+        self.assertIsNone(first["first_updated_at"])
+        report = f.inspect(self.directory, utc("2027-01-03T00:30:00"))
+        self.assertEqual((report["status"], report["reason"]), ("baseline", "first_update_unverified"))
+        repeated = self.stamp("2026-12-31", utc("2027-01-03T21:00:00"))
+        self.assertIsNone(repeated["first_updated_at"])
+        self.stamp("2027-01-04", utc("2027-01-05T00:01:00"))
+        self.assertEqual(f.inspect(self.directory, utc("2027-01-05T00:30:00"))["status"], "late")
 
     def test_rejects_invalid_generation_and_clock(self):
         now = utc("2026-12-31T21:10:00")
