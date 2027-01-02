@@ -2,6 +2,7 @@ import React, {useState} from 'react'
 import {ArrowUp, ArrowDown, ChevronRight, ChartNoAxesColumn, TrendingDown, CornerRightUp, Zap, Search, X, ChartCandlestick, Layers, Factory} from 'lucide-react'
 import {Themes,Sectors,ThemePosition} from './Industries.jsx'
 import {normalize} from './industries.mjs'
+import {Stage2Inputs} from './Stage2.jsx'
 import {StarControl} from './MyStocks.jsx'
 import {useMarket} from './Access.jsx'
 import {groups,periods,ranking,signalList,usd,percent,tone,shortDate} from './market.mjs'
@@ -121,22 +122,58 @@ function StockRanking({period,side,query,detail}) {
     <div className="list-summary"><b>{periods[period]}の{side==='top'?'上位':'下位'} {visible.length}件</b><span>{before?'前日差は'+shortDate(before.trading_date)+'比':'前営業日の比較なし'}</span></div>
     <StockRows rows={visible} side={side} detail={detail}/>
     <p className="subnote">「新規」は前営業日の11位以下から10位以内に入った銘柄です。前日の順位や価格を確認できない場合、同率で順序が定まらない場合は比較不可と表示します。</p>
+    {!query && side==='top' && <Persistence period={period} data={current.persistence} company={company} detail={detail}/>}
   </>
 }
 
-export function StockDetail({ticker:t,period,side,kind}) {
+function Persistence({period,data,company,detail}) {
+  return <section className="strength-panel">
+    <h3>連続ランク入り</h3>
+    <p className="subnote">{periods[period]}の騰落率で3営業日連続して上位10位以内、当日の相対出来高が2倍以上の銘柄です。</p>
+    {!data?<p className="hint">連続する3営業日の価格を確認できないため、判定できません。</p>:<>
+      <p className="subnote">{data.dates.map(shortDate).join(' → ')}（米国）</p>
+      <div className="panel strength-list">
+        {data.periods[period].map(({ticker,ranks,rvol,change})=>
+            <button key={ticker} className="strength-row persistence-row" onClick={()=>detail(ticker,'persistence')}>
+            <span className="name"><b>{ticker}</b><small>{company[ticker]?.name||ticker}</small>
+              <small>{ranks.map(r=>r+'位').join(' → ')}</small></span>
+            <span className="quote"><strong className={tone(change)}>{percent(change)}</strong><small>出来高 {rvol.toFixed(1)}倍</small></span>
+            <ChevronRight className="chev" size={15}/>
+          </button>)}
+        {!data.periods[period].length && <p className="hint">条件を満たす銘柄はありません。</p>}
+      </div>
+      <p className="subnote">全収録銘柄の騰落率で判定します。価格が連続しない銘柄と10位の境界で同率の銘柄は除外します。</p>
+    </>}
+  </section>
+}
+
+export function StockDetail({ticker:t,period,side,kind,context}) {
   const {current,before,company}=useMarket()
   const stock=current.stocks[t]
   if(!stock)return <Empty>この集計に該当する銘柄はありません。</Empty>
-  const item=kind==='themes'?null:ranking(current,before,period,side).find(r=>r.ticker===t)
-  const values=Object.values(stock.returns)
-  const max=Math.max(1,...values.map(Math.abs))
+  const item=kind==='themes' || context==='persistence'?null:ranking(current,before,period,side).find(r=>r.ticker===t)
+  const persistence=context==='persistence'?current.persistence?.periods[period]?.find(r=>r.ticker===t):null
+  const notice=persistence?<div className="comparison">
+    <div><small>{periods[period]}・連続ランク入り</small><b>{persistence.ranks.map(r=>r+'位').join(' → ')}</b></div>
+    <div><small>当日の相対出来高</small><b>{persistence.rvol.toFixed(1)}倍</b></div>
+  </div>:null
   const events=Object.entries(current.signals).flatMap(([key,items])=>items.filter(v=>v.Ticker===t).map(v=>({...v,key})))
+  return <DetailContent ticker={t} stock={stock} name={company[t].name} sector={company[t].sector}
+    item={item} period={period} side={side} kind={kind} events={events} notice={notice}
+    stageFirst={context==='stage2'} stage2={current.stage2?.rows[t]} stage2Status={current.stage2Status} stage2Count={current.stage2?.rsCount}
+    theme={kind==='themes'?<ThemePosition ticker={t} period={period} side={side}/>:null}/>
+}
+
+export function DetailContent({ticker:t,stock,name,sector,item,period='1d',side='top',kind='stocks',events,theme,notice,signalStatus,stage2,stage2Status,stage2Count,reference=false,stageFirst=false}) {
+  const indicators=<Stage2Inputs row={stage2} status={stage2Status} count={stage2Count} price={stock.price} reference={reference}/>
+  const max=Math.max(1,...Object.values(stock.returns).filter(Number.isFinite).map(Math.abs))
   return <>
-    <p className="info-line">{company[t].name}　/　{company[t].sector}</p>
+    <p className="info-line">{name}　/　{sector||'業種未登録'}</p>
     <StarControl ticker={t}/>
     <div className="detail-price">${usd(stock.price)}<span className={tone(stock.returns['1d'])}>{percent(stock.returns['1d'])} <small>前日比</small></span></div>
-    {kind==='themes' && <ThemePosition ticker={t} period={period} side={side}/>}
+    {stageFirst && indicators}
+    {theme}
+    {notice}
     {item && <div className="comparison">
       <div><small>{kind==='sectors'?'全体の':''}{periods[period]}・{side==='top'?'上位':'下位'}順位</small><b>{item.old ? item.old+'位 → ':''}{item.rank}位</b></div>
       <div><small>前営業日からの変化</small><b className={tone(item.delta)}>{item.delta==null?'比較不可':item.delta===0?'変化なし':Math.abs(item.delta)+(item.delta>0?'位上昇':'位下降')}</b></div>
@@ -145,11 +182,12 @@ export function StockDetail({ticker:t,period,side,kind}) {
     <h3>期間別の騰落率</h3>
     <div className="bars">{Object.entries(periods).map(([p,label])=>{
       const value=stock.returns[p]
-      return <div key={p}><span>{label}</span><div className="track"><i className={tone(value)} style={{width:Math.abs(value)/max*50+'%',left:(value<0?50+value/max*50:50)+'%'}}/></div>
+      return <div key={p}><span>{label}</span><div className="track"><i className={tone(value)} style={{width:(Number.isFinite(value)?Math.abs(value)/max*50:0)+'%',left:(value<0?50+value/max*50:50)+'%'}}/></div>
         <strong className={tone(value)}>{percent(value)}</strong></div>
     })}</div>
-    <div className="facts"><span>RSI <b>{stock.rsi?.toFixed(1) ?? '―'}</b></span><span>相対出来高 <b>{stock.rvol.toFixed(1)}倍</b></span></div>
+    <div className="facts"><span>RSI <b>{stock.rsi?.toFixed(1) ?? '―'}</b></span><span>相対出来高 <b>{Number.isFinite(stock.rvol)?stock.rvol.toFixed(1):'―'}倍</b></span></div>
+    {!stageFirst && indicators}
     <h3>売買シグナル</h3>
-    {events.length ? events.map(e=><div key={e.key} className={'reason '+groups[e.key][2]}><b>{groups[e.key][0]}</b>{e.Reason}</div>):<p className="hint">この日のシグナルはありません。</p>}
+    {events.length ? events.map(e=><div key={e.key} className={'reason '+groups[e.key][2]}><b>{groups[e.key][0]}</b>{e.Reason}</div>):<p className="hint">{signalStatus||'この日のシグナルはありません。'}</p>}
   </>
 }

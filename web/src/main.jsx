@@ -1,18 +1,21 @@
 import React, {useEffect, useRef, useState} from 'react'
 import {createRoot} from 'react-dom/client'
-import {House,ListOrdered,Activity,Star,Settings2,Moon,Sun,Monitor,Smartphone,ChevronRight,X,Download,Check,Info,LockKeyhole,ChevronDown} from 'lucide-react'
+import {House,ListOrdered,Activity,ScanLine,Star,Settings2,Moon,Sun,Monitor,Smartphone,ChevronRight,X,Download,Check,Info,LockKeyhole,ChevronDown} from 'lucide-react'
+import {StageScreen} from './Stage2.jsx'
 import {MyStocks,Backups} from './MyStocks.jsx'
 import {Collection} from './Collection.jsx'
+import {PrivateDetail} from './PrivateAnalysis.jsx'
 import {Hero,Status,IndexList} from './Market.jsx'
+import {MarketRegime} from './MarketRegime.jsx'
 import {HomeRanks,RankScreen,SignalsBar,SignalScreen,StockDetail} from './Lists.jsx'
 import {Market,Connection,useAccess,UpdateNotice,canLogin} from './Access.jsx'
 import '@fontsource-variable/dm-sans'
 import './theme.css'
 
-const nav = [['home','ホーム',House],['rank','ランキング',ListOrdered],['signals','シグナル',Activity],['favorites','マイ銘柄',Star]]
+const nav = [['home','ホーム',House],['rank','ランキング',ListOrdered],['signals','シグナル',Activity],['analysis','銘柄分析',ScanLine],['favorites','マイ銘柄',Star]]
 const media = matchMedia('(prefers-color-scheme: dark)')
 const standalone = matchMedia('(display-mode: standalone)')
-const views = {home:'ホーム', rank:'ランキング', signals:'シグナル', favorites:'マイ銘柄'}
+const views = {home:'ホーム', rank:'ランキング', signals:'シグナル', analysis:'銘柄分析', favorites:'マイ銘柄'}
 const defaultRoute = {page:'home', kind:'stocks', period:'1d', side:'top', group:'Buy_Breakout', overlay:null}
 const saved = history.state?.page in views ? {...history.state,overlay:null} : defaultRoute
 history.replaceState(saved,'')
@@ -132,7 +135,7 @@ function App() {
     history.replaceState(next,'')
   }
   const close=()=>{if(history.state?.overlay)history.back()}
-  const show=ticker=>push({overlay:ticker})
+  const show=(ticker,detailContext=null)=>push({overlay:ticker,detailContext})
   const pick=id=>page==='signals'?replace({group:id}):push({page:'signals',group:id})
   const title=overlay==='settings'?'設定':overlay==='backups'?'バックアップ':overlay==='indices'?'主要指数・資産':overlay
   return <Market.Provider value={access.data}>
@@ -149,6 +152,7 @@ function App() {
       {page==='home' && <div className="home">
         <div><h1 className="sr">米国市場の概要</h1>
           <Hero key={index+access.data.current.generated_at} index={index} open={()=>show('indices')}/>
+          <MarketRegime/>
           <section><div className="section-title">
             <h2>売買シグナル</h2><button className="more" onClick={()=>pick('Buy_Breakout')}>一覧を見る<ChevronRight size={16}/></button>
           </div><SignalsBar choose={pick}/></section>
@@ -157,6 +161,7 @@ function App() {
       </div>}
       {page==='rank' && <RankScreen period={period} side={side} kind={kind} change={replace} detail={show}/>}
       {page==='signals' && <SignalScreen group={group} choose={pick} detail={show}/>}
+      {page==='analysis' && <StageScreen detail={show}/>}
       {page==='favorites' && <MyStocks detail={show} history={()=>show('backups')} openSettings={()=>show('settings')}
         goRank={()=>push({page:'rank',kind:'stocks',period:'1d',side:'top'})}/>}
       </React.Fragment>}
@@ -168,7 +173,7 @@ function App() {
     {overlay && <Sheet title={title} close={close}>
       {overlay==='settings'?<Settings mode={mode} setMode={setMode} access={access} close={close}/>:!available?<p className="hint">データを読み込めません。設定から再試行できます。</p>:overlay==='backups'?<Backups close={close}/>:overlay==='indices'?
         <IndexList index={index} choose={id=>{changeIndex(id);close()}}/>:
-        <StockDetail ticker={overlay} period={page==='rank'?period:'1d'} kind={page==='rank'?kind:'stocks'} side={page==='rank' && kind!=='sectors'?side:'top'}/>}
+        (page==='favorites' && !access.data.current.stocks[overlay])?<PrivateDetail ticker={overlay}/>:<StockDetail ticker={overlay} period={page==='rank'?period:'1d'} kind={page==='rank'?kind:'stocks'} context={route.detailContext} side={page==='rank' && kind!=='sectors'?side:'top'}/>}
     </Sheet>}
     </Collection>
   </Market.Provider>

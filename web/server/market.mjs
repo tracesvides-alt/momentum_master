@@ -1,6 +1,7 @@
 import {universe} from './universe.mjs'
 import {parse} from 'csv-parse/sync'
 import {groups,periods} from '../src/market.mjs'
+import {persistentLeaders} from '../src/persistence.mjs'
 import {latestClose,previous} from './sessions.mjs'
 
 const etfs=new Set(universe.themes.map(v=>v.ticker))
@@ -87,7 +88,39 @@ function consecutive(a,b) {
   })
 }
 
-export function assemble(days,metricsToday,signalsRaw,metadata,prior) {
+// Legacy stock 5d spans four intervals. Compound the preceding session's
+// legacy 5d return with the following 1d return for a true five-interval return.
+export function sectorStrength(day,priorDay,olderDay,stocks,prior,older) {
+  if(!priorDay || !olderDay || !prior || !older ||
+    priorDay.trading_date!==day.previous_trading_date ||
+    olderDay.trading_date!==priorDay.previous_trading_date ||
+    !consecutive(priorDay,day) || !consecutive(olderDay,priorDay))return null
+  const benchmark=day.indices['^GSPC']?.returns['5d']
+  const previousBenchmark=priorDay.indices['^GSPC']?.returns['5d']
+  if(!Number.isFinite(benchmark)||!Number.isFinite(previousBenchmark))return null
+  const continuous=(a,b)=>a && b && b.price>0 &&
+    Number.isFinite(a.returns?.['1d']) &&
+    Math.abs((a.price/b.price-1)*100-a.returns['1d'])<0.1
+  const rows=universe.sectors.map(sector=>{
+    const members=[]
+    for(const ticker of new Set(sector.tickers)){
+      const a=stocks[ticker],b=prior.stocks[ticker],c=older.stocks[ticker]
+      if(!continuous(a,b)||!continuous(b,c)||
+        !Number.isFinite(b.returns['5d'])||!Number.isFinite(c.returns['5d']))continue
+      const compound=(daily,four)=>( (1+daily/100)*(1+four/100)-1 )*100
+      members.push({ticker,current:compound(a.returns['1d'],b.returns['5d']),
+        previous:compound(b.returns['1d'],c.returns['5d'])})
+    }
+    const count=members.length
+    if(count<2)return {name:sector.name,count,change:null,previous:null,delta:null}
+    const change=members.reduce((sum,m)=>sum+m.current,0)/count-benchmark
+    const previous=members.reduce((sum,m)=>sum+m.previous,0)/count-previousBenchmark
+    return {name:sector.name,count,change,previous,delta:change-previous}
+  })
+  return {date:day.trading_date,previousDate:priorDay.trading_date,benchmark,previousBenchmark,rows}
+}
+
+export function assemble(days,metricsToday,signalsRaw,metadata,prior,older=null) {
   const [day,...history]=days
   const {stocks,rankings,ties}=metricsToday
   const signals=readSignals(signalsRaw,stocks)
@@ -99,7 +132,7 @@ export function assemble(days,metricsToday,signalsRaw,metadata,prior) {
     const match=Object.keys(stocks).filter(t=>prior.stocks[t] &&
       Math.abs((stocks[t].price/prior.stocks[t].price-1)*100-stocks[t].returns['1d'])<0.1)
     if(match.length>=0.9*Object.keys(stocks).length) {
-      before={schema_version:1,trading_date:priorDay.trading_date,rankings:prior.rankings,ties:prior.ties,comparable:match}
+      before={schema_version:1,trading_date:priorDay.trading_date,rankings:prior.rankings,ties:prior.ties,changes:Object.fromEntries(Object.entries(prior.stocks).map(([t,s])=>[t,s.returns['1d']])),comparable:match}
     }
   }
   // US benchmarks have one point per estimated session. Other assets use actual run dates.
@@ -117,5 +150,9 @@ export function assemble(days,metricsToday,signalsRaw,metadata,prior) {
     const string=s=>typeof s==='string'?s.trim().slice(0,100):''
     return {name:string(item?.name)||t,sector:etfs.has(t)?'テーマETF':string(item?.industry)||'業種未登録'}
   })
-  return {current:{...day,universe,indices,stocks,rankings,ties,signals,reversal_candidates},company,before}
+  const olderDay=priorDay && history.find(v=>v.trading_date===priorDay.previous_trading_date)
+  const strength=sectorStrength(day,priorDay,olderDay,stocks,prior,older)
+  const persistence=priorDay && olderDay && consecutive(priorDay,day) && consecutive(olderDay,priorDay)
+    ? persistentLeaders(metricsToday,prior,older,[olderDay.trading_date,priorDay.trading_date,day.trading_date]) : null
+  return {current:{...day,universe,indices,stocks,rankings,ties,signals,reversal_candidates,sectorStrength:strength,persistence},company,before}
 }

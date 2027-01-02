@@ -1,6 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {randomBytes} from 'node:crypto'
+import {BlobPreconditionFailedError} from '@vercel/blob'
 import {fresh,validState,applyChange,personalRows,backup,readBackup,suggestions,isTicker,limit} from '../src/favorites.mjs'
 import * as demo from '../src/demo.mjs'
 import {privateCollection} from '../server/collection.mjs'
@@ -18,14 +19,19 @@ const memory=()=>{
       assert.equal(path,'personal/mobile/favorites-v1.jwe')
       assert.equal(options.access,'private')
       assert.equal(options.useCache,false)
-      return contents===null?null:{statusCode:200,stream:new Response(contents).body,blob:{etag:'v'+id,size:contents.length}}
+      assert.equal(options.headers['cache-control'],'no-cache')
+      // Simulate a CDN which weakens the validator when compressing a large
+      // representation, triggering a precondition failure on the next write.
+      const etag=contents?.length>1024 && options.headers['accept-encoding']!=='identity'?'W/"v'+id+'"':'"v'+id+'"'
+      return contents===null?null:{statusCode:200,stream:new Response(contents).body,blob:{etag,size:contents.length}}
     },
     async write(path,text,options) {
       assert.equal(path,'personal/mobile/favorites-v1.jwe')
       assert.equal(options.access,'private')
       assert.equal(options.addRandomSuffix,false)
       if(contents===null)assert.equal(options.allowOverwrite,false)
-      if(contents!==null && options.ifMatch!=='v'+id)throw Error('Concurrent change')
+      if(contents!==null && options.ifMatch!=='"v'+id+'"')throw new BlobPreconditionFailedError()
+      if(contents!==null)assert.equal(options.allowOverwrite,true)
       contents=text
       id++
       writes++
@@ -111,6 +117,44 @@ test('直近10世代を保持し、破損した状態を空で上書きしない
   assert.equal(writes(),13)
 })
 
+test('大きな暗号化リストを100件まで連続登録し、上限と10世代履歴を確認する',async()=>{
+  const {request,writes}=memory()
+  const items=Array.from({length:limit},(_,i)=>'EXAMPLE'+String(i).padStart(3,'0')+'.TESTX')
+  for(let i=0;i<items.length;i++){
+    const response=await request(add(i,items[i]))
+    assert.equal(response.status,200,'第'+(i+1)+'件')
+    const reread=await request()
+    assert.deepEqual(reread.body.items,items.slice(0,i+1))
+    assert.equal(reread.body.version,i+1)
+  }
+  assert.equal((await request(add(limit,'EXTRA'))).status,422)
+  assert.equal(writes(),limit)
+  assert.equal((await request(remove(limit,items.at(-1)))).status,200)
+  assert.equal((await request(add(limit+1,'NEW'))).status,200)
+  const restored=await request(restore(limit+2,limit))
+  assert.deepEqual(restored.body.items,items)
+  assert.deepEqual((await request()).body,restored.body)
+  assert.equal(restored.body.history.length,10)
+})
+
+test('保存先の条件一致失敗を変更のない競合と誤表示しない',async()=>{
+  let content,writes=0,fail=false
+  const request=privateCollection({key:storageKey,
+    read:async()=>content?{statusCode:200,stream:new Response(content).body,blob:{etag:'"v1"',size:content.length}}:null,
+    write:async(path,text)=>{
+      if(fail)throw new BlobPreconditionFailedError()
+      content=text;writes++
+    }})
+  assert.equal((await request(add(0,'AAA'))).status,200)
+  const before=(await request()).body
+  fail=true
+  await assert.rejects(request(add(1,'BBB')),/Write not confirmed/)
+  assert.deepEqual((await request()).body,before)
+  assert.equal(writes,1)
+  fail=false
+  assert.equal((await request(add(1,'BBB'))).status,200)
+})
+
 test('応答を受け取れない場合の再試行でリストを壊さない',async()=>{
   let state=null
   const request=privateCollection({key:storageKey,
@@ -120,7 +164,7 @@ test('応答を受け取れない場合の再試行でリストを壊さない',
   const out=await request(add(0,'A'))
   assert.ok(!state.includes('items'))
   assert.ok(!state.startsWith('{'))
-  assert.equal(out.status,409)
+  assert.equal(out.status,200)
   assert.deepEqual(out.body.items,['A'])
   assert.equal((await request(add(0,'A'))).status,409)
   assert.deepEqual((await request()).body.items,['A'])

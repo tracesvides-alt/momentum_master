@@ -1,4 +1,6 @@
 {
+  "crons": [{"path":"/api/analysis","schedule":"0 6 * * *"}],
+  "functions": {"api/analysis.js":{"maxDuration":300}},
   "framework": "vite",
   "headers": [
     {

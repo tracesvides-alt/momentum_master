@@ -75,3 +75,21 @@
 @media (hover:hover) {
   .group-line:hover,.member:hover {background:var(--well)}
 }
+
+.strength-panel {margin:20px 0}
+.strength-panel h3 {margin:0 0 6px}
+.strength-sort {margin:10px 0;max-width:280px}
+.strength-sort button {flex:1}
+.strength-row {display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px}
+.strength-row + .strength-row {border-top:var(--border)}
+.strength-row .name {min-width:0}
+.strength-row .quote {text-align:right;flex-shrink:0}
+.strength-list .hint {padding:12px}
+.persistence-row {width:100%;text-align:left}
+.persistence-row .name {flex:1}
+.persistence-row .chev {flex-shrink:0}
+.stage2-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.stage2-grid>div {padding:10px;background:var(--well);border-radius:10px}
+.stage2-grid small,.stage2-grid b {display:block}
+.stage2-grid small {font-size:11px;color:var(--sub)}
+.stage2-grid b {font-size:14px;margin-top:3px}

@@ -1,5 +1,7 @@
 // Synthetic fixtures only. Never import an actual cache, notification or private data into a preview.
 import { periods } from './market.mjs'
+import { persistentLeaders } from './persistence.mjs'
+import {classifyRegime} from './regime.mjs'
 
 const universe = [
   ['AERX','エアロニクス','宇宙',148.25,8.42,8],
@@ -103,3 +105,32 @@ export const current = {
   }
 }
 current.reversal_candidates = current.signals.Buy_Reversal.slice(0,10).map(r=>r.Ticker)
+const sampleRegime={vix:17.8,spy:592.4,sma50:581.3,sma200:554.2}
+current.regime={...sampleRegime,status:'ready',date:current.trading_date,key:classifyRegime(sampleRegime)}
+current.regimeStatus='ready'
+
+// Synthetic prior sessions for the three-session opportunity display.
+function earlier(snapshot,factor) {
+  return {stocks:Object.fromEntries(Object.entries(snapshot.stocks).map(([t,s])=>{
+    const returns=Object.fromEntries(Object.entries(s.returns).map(([p,v])=>[p,v*factor]))
+    return [t,{...s,price:s.price/(1+s.returns['1d']/100),returns}]
+  }))}
+}
+const samplePrior=earlier(current,.8),sampleOlder=earlier(samplePrior,.9)
+current.persistence=persistentLeaders(current,samplePrior,sampleOlder,['2026-12-29','2026-12-30','2026-12-31'])
+
+// Synthetic Stage 2 inputs for the offline sample only.
+const sampleAnnual=Object.entries(current.stocks).sort((a,b)=>a[1].returns['1y']-b[1].returns['1y'])
+const sampleStage2Rows=Object.fromEntries(sampleAnnual.map(([ticker,s],i)=>{
+  const sma200=s.price*.9,previous=s.price*.89
+  return [ticker,{status:'ready',asOf:current.trading_date,bars:252,sma50:s.price*.97,sma150:s.price*.94,
+    sma200,sma200_20d_ago:previous,sma200_slope_pct:(sma200/previous-1)*100,
+    high52:s.price*1.25,low52:s.price*.7,return_1y:s.returns['1y'],rs_rating:(i+1)/sampleAnnual.length*99}]
+}))
+current.stage2={date:current.trading_date,universeCount:sampleAnnual.length,rsCount:sampleAnnual.length,rows:sampleStage2Rows}
+current.stage2Status='ready'
+current.stage2.previousDate=before.trading_date
+for(const [symbol,row] of Object.entries(sampleStage2Rows)){
+  if(symbol==='FBRQ')continue
+  row.previousChecks=[symbol!=='AERX',true,true,true,row.rs_rating>=90 && symbol!=='MNIX']
+}

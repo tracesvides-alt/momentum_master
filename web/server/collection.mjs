@@ -1,4 +1,4 @@
-import {get,put,BlobPreconditionFailedError} from '@vercel/blob'
+import {get,put} from '@vercel/blob'
 import {CompactEncrypt,compactDecrypt,base64url} from 'jose'
 import {applyChange,fresh,validState} from '../src/favorites.mjs'
 
@@ -17,10 +17,15 @@ export function privateCollection({read=get,write=put,key=process.env.MM_FAVORIT
   }
   const options=()=>({access:'private',abortSignal:AbortSignal.timeout(7500)})
   async function load() {
-    const response=await read(file,{...options(),useCache:false})
+    // The validator must correspond to the stored bytes, not a compressed
+    // HTTP representation. Always bypass the cache and request identity.
+    const response=await read(file,{...options(),useCache:false,
+      headers:{'accept-encoding':'identity','cache-control':'no-cache'}})
     if(response===null)return {state:fresh(),etag:null}
     if(response.statusCode!==200 || !response.stream || !response.blob.etag || response.blob.size>48000)throw Error('Unavailable')
-    const state=await open(await new Response(response.stream).text())
+    const data=await new Response(response.stream).text()
+    if(data.length>48000)throw Error('Unavailable')
+    const state=await open(data)
     if(!validState(state))throw Error('Invalid favorites state')
     return {state,etag:response.blob.etag}
   }
@@ -32,13 +37,15 @@ export function privateCollection({read=get,write=put,key=process.env.MM_FAVORIT
     try {
       const sealed=await seal(result.body)
       await write(file,sealed,{...options(),addRandomSuffix:false,contentType:'application/octet-stream',
-        ...(etag?{ifMatch:etag}:{allowOverwrite:false})})
+        cacheControlMaxAge:60,...(etag?{allowOverwrite:true,ifMatch:etag}:{allowOverwrite:false})})
       return result
-    }catch(error){
+    }catch{
       // A concurrent first creation can be a generic "already exists" error.
-      // After a timeout the previous write may also have completed. Never retry blindly.
+      // A failed storage precondition does not necessarily imply another
+      // revision. Never retry blindly or report a conflict with unchanged data.
       const latest=(await load()).state
-      if(error instanceof BlobPreconditionFailedError || latest.version!==state.version)return {status:409,body:latest}
+      if(JSON.stringify(latest)===JSON.stringify(result.body))return {status:200,body:latest}
+      if(latest.version>state.version)return {status:409,body:latest}
       throw Error('Write not confirmed')
     }
   }
