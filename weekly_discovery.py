@@ -4,6 +4,7 @@ import hashlib
 import csv
 import json
 import math
+import time
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from zoneinfo import ZoneInfo
@@ -136,7 +137,8 @@ def observations(bars, columns):
     if any(a >= b for a, b in zip(days, days[1:])):
         return None
     values = [[number(x) for x in bars[c]] for c in columns]
-    if any(v is None or v <= 0 for col in values for v in col):
+    if any(v is None or (v < 0 if c == "Volume" else v <= 0)
+           for c, col in zip(columns, values) for v in col):
         return None
     return days, *values
 
@@ -168,7 +170,8 @@ def analyze(bars, reference, first=None):
     high = max(p for d, p in zip(days[:-1], prices[:-1]) if (days[-1]-d).days <= 364) if year else None
     if high and price >= high * 0.98:
         reasons.append("high52" if price > high else "near52")
-    rvol = volumes[-1] * 20 / sum(volumes[-21:-1]) if len(days) >= 21 else None
+    prior_volume = sum(volumes[-21:-1]) if len(days) >= 21 else 0
+    rvol = volumes[-1] * 20 / prior_volume if prior_volume else None
     if rvol is not None and rvol >= 2:
         reasons.append("volume")
     sma = sum(prices[-200:])/200 if len(prices) >= 200 else None
@@ -258,10 +261,54 @@ def fetch_spy():
     return yf.Ticker("SPY").history(period="1y", auto_adjust=True, timeout=12)
 
 
-def fetch_extra(symbols):
-    import market_logic
-    _, result = market_logic.calculate_momentum_metrics(symbols, include_fundamentals=False)
-    return result or {}
+def extract_prices(frame, symbol, single=False):
+    """Extract only the requested symbol from yfinance's grouped response."""
+    import pandas as pd
+    if frame is None or frame.empty:
+        return None
+    if isinstance(frame.columns, pd.MultiIndex):
+        levels = [i for i in range(frame.columns.nlevels)
+                  if symbol in frame.columns.get_level_values(i)]
+        if len(levels) != 1:
+            return None
+        bars = frame.xs(symbol, axis=1, level=levels[0], drop_level=True)
+    elif single:
+        bars = frame
+    else:
+        return None
+    if not {"Close", "Volume"}.issubset(bars.columns):
+        return None
+    bars = bars[["Close", "Volume"]].dropna()
+    return bars if not bars.empty else None
+
+
+def fetch_extra(symbols, *, fetch=None, pause=time.sleep):
+    """Download price and volume directly in small batches, retrying missing symbols."""
+    if fetch is None:
+        import yfinance as yf
+        fetch = yf.download
+    result = {}
+    for start in range(0, len(symbols), 10):
+        pending = list(symbols[start:start+10])
+        if start:
+            pause(2)
+        for attempt in range(2):
+            if not pending:
+                break
+            if attempt:
+                pause(4)
+            try:
+                frame = fetch(pending, period="1y", group_by="ticker", auto_adjust=True,
+                              progress=False, threads=False, timeout=20)
+                for symbol in pending:
+                    bars = extract_prices(frame, symbol, single=len(pending) == 1)
+                    if bars is not None:
+                        result[symbol] = bars
+            except Exception as exc:
+                print(f"::warning::Weekly price batch {start//10+1} failed ({type(exc).__name__}).")
+            pending = [t for t in pending if t not in result]
+    print(f"Weekly price histories: {len(result)}/{len(symbols)} downloaded")
+    return result
 
 
 def run(history, sessions, metadata, mobile=None, *, published=None, published_only=False, now=None, path=PATH,
@@ -324,11 +371,14 @@ def run(history, sessions, metadata, mobile=None, *, published=None, published_o
     outside = shortlist(names, excluded, last, quotes, friday)
     extra = download(outside) if outside else {}
     pool = {**daily, **{t: extra.get(t) for t in outside}}
-    counts, rows, fresh = {}, {}, 0
+    counts, rows, fresh, usable = {}, {}, 0, 0
+    outside_set = set(outside)
     for t, bars in pool.items():
         q = quotes.get(t, {})
         status, item = analyze(bars, reference, first_trade(q))
         counts[status] = counts.get(status, 0) + 1
+        if t in outside_set and status in ("eligible", "illiquid", "short"):
+            usable += 1
         if t in daily and status in ("eligible", "illiquid", "short"):
             fresh += 1
         # Daily names already have their own Stage 2 view.
@@ -346,7 +396,9 @@ def run(history, sessions, metadata, mobile=None, *, published=None, published_o
                    "name": str(info.get("name") or q.get("shortName") or names[t])[:100],
                    "industry": str(info.get("industry") or q.get("industry") or "")[:80]}
     previous_count = weeks[-1]["eligible"] if weeks and weeks[-1].get("selectionScope") == SCOPE else 0
-    if (fresh < len(daily)*0.9 or not rows or len(rows) < len(outside)*0.7 or
+    print(f"Weekly coverage: daily={len(daily)}, external={len(outside)}, "
+          f"downloaded={len(extra)}, usable={usable}, statuses={counts}")
+    if (fresh < len(daily)*0.9 or not rows or usable < len(outside)*0.7 or
             (previous_count and len(rows) < previous_count*0.7)):
         raise ValueError("Insufficient weekly coverage")
     if outside and not any(t in rows for t in outside):
