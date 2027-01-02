@@ -42,14 +42,14 @@ function readDrivers(raw) {
 }
 
 // Single-generation caches are limited to public source files. Retry partial reads quickly.
-function shared(load,clock) {
+function shared(load,clock,ttl=3600000) {
   let last
   return id=>{
     if(!last || last.id!==id || clock()>=last.until) {
       const item={id,until:Infinity}
       item.result=Promise.resolve().then(()=>load(id)).catch(()=>null).then(value=>{
         const failed=!value || value.earnings===null || value.companies===null
-        item.until=clock()+(failed?30000:3600000)
+        item.until=clock()+(failed?15000:ttl)
         return value
       })
       last=item
@@ -58,21 +58,26 @@ function shared(load,clock) {
   }
 }
 
-export function checkerService({market,collection,archive=weeklySource,reference=referenceData,
-  csv=checkerCSV,drivers=driverSource,clock=Date.now}) {
+export function checkerService({market,collection,
+  archive=id=>weeklySource(id,fetch,15000),reference=id=>referenceData(id,fetch,10000),
+  csv=checkerCSV,drivers=driverSource,clock=Date.now,lookup,privateQuotes=false}) {
   const fundamentals=shared(async id=>readFundamentals(await csv(id)),clock)
   const metadata=shared(reference,clock)
+  // The weekly view and the supplement must both check the selected week's membership.
+  // Reuse only the public archive, never a previous authorization result.
+  const weekly=shared(archive,clock,60000)
   const growth=shared(async()=>readDrivers(await drivers()),clock)
-  return async request=>{
+  return async (request,extra=false)=>{
     if(!validRequest(request))return {status:400}
     const {ticker:t,generation:id,context,snapshotDate}=request
-    const {current}=await market()
+    const [{current},rawWeek]=await Promise.all([market(),context==='weekly'?weekly(id):null])
     const asOf=current.trading_date
     if(id!==current.generation_id)return {status:409}
     const daily=Object.hasOwn(current.stocks,t)
     if(context==='daily' && !daily)return {status:404}
     if(context==='weekly'){
-      const week=parseArchive(await archive(id),asOf).weeks.find(w=>w.date===snapshotDate)
+      if(!rawWeek)return {status:503}
+      const week=parseArchive(rawWeek,asOf).weeks.find(w=>w.date===snapshotDate)
       if(!week?.rows.some(r=>r.ticker===t))return {status:404}
     }
     if(context==='personal'){
@@ -84,6 +89,12 @@ export function checkerService({market,collection,archive=weeklySource,reference
       row.high52>=row.low52?[row.low52,row.high52]:null
     const base={...request,schema:1,asOf,range,drivers:[],issues:[]}
     if(themes.has(t))return {status:200,body:{...base,etf:true}}
+    const enabled=!!lookup && (context!=='personal' || privateQuotes)
+    if(extra){
+      if(!enabled)return {status:404}
+      const profile=await lookup(t,(context==='personal'?'private:':'public:')+id)
+      return profile?{status:200,body:{...base,profile}}:{status:503}
+    }
     const [refs,values,db]=await Promise.all([metadata(id),daily?fundamentals(id):null,growth(driverVersion)])
     const profile=refs?.companies?.[t]
     const candidate=refs?.earnings?.[t]
@@ -94,7 +105,7 @@ export function checkerService({market,collection,archive=weeklySource,reference
     })).filter(r=>r.theme&&r.impact):[]
     if(!db)base.issues.push('drivers')
     if(!refs?.companies || !refs?.earnings || (daily && !values))base.issues.push('daily')
-    return {status:200,body:{...base,drivers,driverVersion,
+    return {status:200,body:{...base,drivers,driverVersion,canProfile:enabled,
       summary:text(profile?.summary,350)||null,
       earnings:date(candidate)&&candidate>asOf?candidate:null,
       cap:match?metrics.cap:null,forwardPE:match?metrics.forwardPE:null}}

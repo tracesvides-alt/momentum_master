@@ -16,7 +16,8 @@
     "jose": "6.3.1",
     "lucide-react": "1.98.0",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "yahoo-finance2": "4.1.0"
   },
   "devDependencies": {
     "vite": "8.4.6"

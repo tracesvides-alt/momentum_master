@@ -120,3 +120,24 @@ python3 -m unittest discover -s tests -p 'test_market_regime*.py' -v
 cd web
 npm test
 ~~~
+
+### 個別チェック（K0〜K2）
+
+本人用の詳細で「個別チェック」を選んだ時だけ PUT /api/checker を呼ぶ。
+現況、発掘時の終値・指標、順位、日次処理、登録データには反映しない。
+サンプルは架空の銘柄のみ。MM_CHECKER=disabled で本人用の表示とAPIを停止する。
+
+- 本文は ticker、generation（日次コミット）、context（daily / weekly / personal）、
+  snapshotDate（weekly は選択した米国日付、他は null）。本人認証と所属を毎回検証する。
+- 1回目は日次の同一世代と、版固定の Kobetsu 成長材料を利用する。
+  登録情報は確認日不明の参考資料。更新時は server/source.mjs の driverVersion をレビューして変更する。
+  52週レンジはステージ2の終値ベース。CSV上の時価総額や予想PERの欠損代替値0は表示しない。
+- 2回目は X-MM-View が profile の場合のみ、Yahoo Finance に対象のティッカーを送信し、
+  原文抜粋、業種、実績PER、PBR、配当利回りなどを補完する。追加取得の時刻は日本時間。
+  日次外の個人銘柄は同期可能で MM_PRIVATE_QUOTES=enabled の場合に限定する。
+  MM_CHECKER_PROFILE=disabled で外部補完のみ停止できる。設定変更は再デプロイ後に有効。
+- 外部応答は必要な項目だけに絞り、プロセス内で個人・公開、世代、銘柄ごとに最大15分保持する。
+  同時取得は最大3件、失敗は15秒後から再取得可能。外部障害中も日次情報は残る。
+  URLクエリ、ブラウザーの永続領域、公開Git、ログに個人銘柄を追加しない。
+- Node.js 22以上を使用する。試験は npm test、サンプル確認は npm run build と npm run preview。
+  外部サービスとの接続は自動テストから行わない。

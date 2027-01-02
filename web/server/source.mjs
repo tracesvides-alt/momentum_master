@@ -118,10 +118,10 @@ export function makeReader({load=download,clock=Date.now,initial=null}={}) {
 }
 
 // Both files are public, generation-pinned and fetched whole. No private symbols in the URL.
-export async function referenceData(id,fetcher=fetch){
+export async function referenceData(id,fetcher=fetch,timeout=4000){
   if(!/^[0-9a-f]{40}$/.test(id))return {}
   const base='https://raw.githubusercontent.com/'+repo+'/'+id+'/data/'
-  const signal=AbortSignal.timeout(4000)
+  const signal=AbortSignal.timeout(timeout)
   const file=(name,limit)=>read(base+name,limit,fetcher,signal).then(JSON.parse).catch(()=>null)
   const [earnings,companies]=await Promise.all([file('earnings_cache.json',250000),file('metadata_cache.json',2500000)])
   return {earnings,companies}
@@ -130,9 +130,9 @@ export async function referenceData(id,fetcher=fetch){
 // The weekly archive can be published after the daily generation. Resolve its own
 // immutable commit, then let the reader validate its dates against the daily session.
 let weeklyCommit=null,weeklyUntil=0
-export async function weeklySource(id,fetcher=fetch) {
+export async function weeklySource(id,fetcher=fetch,timeout=8000) {
   if(!/^[0-9a-f]{40}$/.test(id))throw Error('Invalid source')
-  const signal=AbortSignal.timeout(8000)
+  const signal=AbortSignal.timeout(timeout)
   let sha=fetcher===fetch && Date.now()<weeklyUntil?weeklyCommit:undefined
   if(sha===undefined) {
     const history=JSON.parse(await read('https://api.github.com/repos/'+repo+
@@ -151,11 +151,11 @@ export async function weeklySource(id,fetcher=fetch) {
 export async function checkerCSV(id,fetcher=fetch) {
   if(!/^[0-9a-f]{40}$/.test(id))throw Error('Invalid source')
   return read('https://raw.githubusercontent.com/'+repo+'/'+id+'/data/momentum_cache.csv',
-    limits['momentum_cache.csv'],fetcher,AbortSignal.timeout(4500))
+    limits['momentum_cache.csv'],fetcher,AbortSignal.timeout(10000))
 }
 
 export const driverVersion='3ad4d25a5cfbb919ff075e5d49b2642e2bec67b5'
 export async function driverSource(fetcher=fetch) {
   return read('https://raw.githubusercontent.com/tracesvides-alt/kobetsu/'+driverVersion+
-    '/growth_drivers_db.json',1500000,fetcher,AbortSignal.timeout(4500))
+    '/growth_drivers_db.json',1500000,fetcher,AbortSignal.timeout(10000))
 }

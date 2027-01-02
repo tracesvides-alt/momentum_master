@@ -13,3 +13,6 @@
 .check-facts>div:last-child {grid-column:1/-1}
 @media(max-width:350px){.check-facts{grid-template-columns:1fr}}
 .check-note button {min-height:44px;padding:0 10px;font-weight:650;text-decoration:underline}
+.check-industry {font-size:13px;color:var(--accent);font-weight:600;margin:6px 0}
+.checker .check-note {margin-bottom:12px}
+.check-facts>div:nth-last-child(2):nth-child(odd) {grid-column:1/-1}
