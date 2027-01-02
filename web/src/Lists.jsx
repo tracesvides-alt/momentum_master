@@ -115,10 +115,13 @@ export function RankScreen({period,side,kind='stocks',change,detail}) {
 }
 
 function StockRanking({period,side,query,detail}) {
-  const {current,before,company}=useMarket()
+  const {current,before,company,live}=useMarket()
   const rows=ranking(current,before,period,side)
   const visible=query?rows.filter(({ticker})=>normalize(ticker+' '+company[ticker].name).includes(query)):rows.slice(0,10)
   return <>
+    {live && <p className="subnote">集計対象 {Object.keys(current.stocks).length.toLocaleString('ja-JP')}銘柄
+      {current.added>0?'（うち流動性条件で追加 '+current.added+'銘柄）':'（基本リストのみ）'}<br/>
+      テーマETFを含む対象内の順位です。</p>}
     <div className="list-summary"><b>{periods[period]}の{side==='top'?'上位':'下位'} {visible.length}件</b><span>{before?'前日差は'+shortDate(before.trading_date)+'比':'前営業日の比較なし'}</span></div>
     <StockRows rows={visible} side={side} detail={detail}/>
     <p className="subnote">「新規」は前営業日の11位以下から10位以内に入った銘柄です。前日の順位や価格を確認できない場合、同率で順序が定まらない場合は比較不可と表示します。</p>

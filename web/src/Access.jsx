@@ -141,6 +141,8 @@ export function UpdateNotice({access,online,show}) {
     active?'オフラインです。再接続すると自動で取得します。':'オフラインです。保存済みのサンプルを表示しています。'
   if(!online)return <div className="offline" role="status">{offline}</div>
   if(!active)return error?<div className="offline" role="status">{error}<button onClick={show}>接続</button></div>:null
+  if(!error && !data.failed && !data.late && data.live && data.current.poolChanged)
+    return <div className="offline" role="status">集計対象の切り替えに伴い、前日と同じ条件で比較できるまで順位差を非表示にしています。</div>
   const text=error || (data.failed?'最新分の取得に失敗しました。':data.late?'最新の取引分はまだ集計されていません。':
     data.live && !data.before?'前営業日と照合できないため順位差を非表示にしています。':
     !data.live?'日次データを読み込んでいます…':'')
