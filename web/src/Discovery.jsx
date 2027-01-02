@@ -1,3 +1,4 @@
+import {CheckerTabs} from './Checker.jsx'
 import React,{useEffect,useState} from 'react'
 import {ChevronRight,RefreshCw,Search,Star,CalendarDays,SlidersHorizontal,X,Radar} from 'lucide-react'
 import {useCollection,SyncNotice} from './Collection.jsx'
@@ -68,6 +69,7 @@ function Snapshot({week,row:r,detail}) {
   return <div className="week-detail">
     <p className="hint">{r.name}　/　{label(r)}</p>
     <StarControl ticker={r.ticker}/>
+    <CheckerTabs ticker={r.ticker} context="weekly" snapshotDate={week.date}>
     <p className="hint">{!live && 'サンプル · '}発掘時の終値　{week.date}（米国）</p>
     <div className="detail-price">{money(r.price)}<span className="stage-badge">{tag(r)}</span></div>
     <Returns row={r}/>
@@ -80,6 +82,7 @@ function Snapshot({week,row:r,detail}) {
       <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
     {current.stocks[r.ticker]?<button className="week-link" onClick={()=>detail(r.ticker)}>日次の詳細を見る（{current.trading_date}）<ChevronRight size={16}/></button>:
       <p className="subnote">現在の日次集計には含まれていません。マイ銘柄には登録できます。</p>}
+    </CheckerTabs>
   </div>
 }
 

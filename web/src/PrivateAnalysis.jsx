@@ -60,7 +60,9 @@ export function PrivateDetail({ticker}){
   const market=useMarket(),collection=useCollection()
   const analysis=useAnalysis(collection,market.current)
   const data=analysis(ticker)
-  if(!['ready','short'].includes(data.status))return <p className="hint" role="status">{labels[data.status]||'取得待ち'}</p>
+  if(!['ready','short'].includes(data.status))return <DetailContent ticker={ticker} reference pending={
+    <p className="hint" role="status">{labels[data.status]||'取得待ち'}</p>
+  }/>
   const item=referenceRank(data,market.current,market.before)
   const stage=market.current.stage2
   const row=referenceInputs(data.stageInputs,stage)

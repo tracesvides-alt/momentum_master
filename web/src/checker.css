@@ -1,0 +1,14 @@
+.segments.check-tabs {margin:14px 0}
+.segments.check-tabs button {min-height:44px;line-height:1.35;white-space:normal;padding:5px}
+.checker {overflow-wrap:anywhere}
+.checker .check-note,.checker .check-summary,.checker .driver {font-size:14px;line-height:1.65}
+.check-note {background:var(--active);color:var(--accent);margin-top:10px;border-radius:12px;padding:12px}
+.checker .driver {border-left:3px solid var(--accent);padding-left:11px;margin:12px 0}
+.checker .driver p {color:var(--sub);margin-top:3px;font-size:13px}
+.checker summary {cursor:pointer;font-size:14px;font-weight:650;color:var(--accent);padding:12px 0;min-height:44px}
+.check-facts {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}
+.check-facts>div {padding:12px;background:var(--bg);border:var(--border);border-radius:14px}
+.check-facts small {display:block;font-size:12px;color:var(--sub);margin-bottom:6px}
+.check-facts b {font-size:16px}
+.check-facts>div:last-child {grid-column:1/-1}
+@media(max-width:350px){.check-facts{grid-template-columns:1fr}}

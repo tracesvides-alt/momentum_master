@@ -1,3 +1,4 @@
+import {CheckerTabs} from './Checker.jsx'
 import React, {useState} from 'react'
 import {ArrowUp, ArrowDown, ChevronRight, ChartNoAxesColumn, TrendingDown, CornerRightUp, Zap, Search, X, ChartCandlestick, Layers, Factory} from 'lucide-react'
 import {Themes,Sectors,ThemePosition} from './Industries.jsx'
@@ -167,13 +168,23 @@ export function StockDetail({ticker:t,period,side,kind,context}) {
     theme={kind==='themes'?<ThemePosition ticker={t} period={period} side={side}/>:null}/>
 }
 
-export function DetailContent({ticker:t,stock,name,sector,item,period='1d',side='top',kind='stocks',events,theme,notice,signalStatus,stage2,stage2Status,stage2Count,reference=false,stageFirst=false}) {
-  const indicators=<Stage2Inputs row={stage2} status={stage2Status} count={stage2Count} price={stock.price} reference={reference}/>
-  const max=Math.max(1,...Object.values(stock.returns).filter(Number.isFinite).map(Math.abs))
+export function DetailContent({ticker:t,stock,name,sector,reference=false,pending,...rest}) {
   return <>
+    {!pending && <>
     <p className="info-line">{name}　/　{sector||'業種未登録'}</p>
     <StarControl ticker={t}/>
     <div className="detail-price">${usd(stock.price)}<span className={tone(stock.returns['1d'])}>{percent(stock.returns['1d'])} <small>前日比</small></span></div>
+    </>}
+    <CheckerTabs ticker={t} context={reference?'personal':'daily'}>
+      {pending || <Overview stock={stock} reference={reference} {...rest}/>}
+    </CheckerTabs>
+  </>
+}
+
+function Overview({stock,item,period='1d',side='top',kind='stocks',events,theme,notice,signalStatus,stage2,stage2Status,stage2Count,reference,stageFirst}) {
+  const indicators=<Stage2Inputs row={stage2} status={stage2Status} count={stage2Count} price={stock.price} reference={reference}/>
+  const max=Math.max(1,...Object.values(stock.returns).filter(Number.isFinite).map(Math.abs))
+  return <>
     {stageFirst && indicators}
     {theme}
     {notice}
