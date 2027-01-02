@@ -1,0 +1,29 @@
+.stage-page h2 {gap:7px}
+.stage-page h2 svg {color:var(--accent)}
+.stage-date {font-size:12px;color:var(--sub)}
+.stage-tabs button {min-height:54px;line-height:1.45;font-size:12px}
+.stage-tabs b {display:block;font-size:17px}
+.stage-tabs button[aria-pressed=true] b {color:var(--accent)}
+.stage-page .list-summary {margin:18px 2px 10px}
+.stage-stock {display:flex;width:100%;align-items:center;text-align:left;gap:10px;padding:14px}
+.stage-stock+.stage-stock {border-top:var(--border)}
+.stage-stock .name {flex:1;overflow-wrap:anywhere}
+.stage-stock .quote {flex-shrink:0}
+.stage-stock .quote strong {font-size:15px}
+.stage-badge {display:inline-block;background:var(--well);color:var(--sub);font-size:11px;padding:3px 7px;font-weight:650;vertical-align:2px;border-radius:6px;margin-left:7px}
+.stage-badge.new {color:var(--accent);background:var(--active)}
+.stage-badge.continuing {color:var(--blue);background:color-mix(in srgb,var(--blue) 10%,var(--panel))}
+.stage-help {color:var(--sub);font-size:12.5px;line-height:1.8;margin-top:14px}
+.stage-help summary {color:var(--accent);cursor:pointer;font-weight:650;padding:11px 0}
+.stage-help ol {padding-left:21px;margin:0 0 8px}
+.stage-verdict {padding:12px 0}
+.stage-score {display:flex;align-items:center;justify-content:space-between;font-size:14px;margin-bottom:8px}
+.stage-verdict table {table-layout:fixed;width:100%;border-collapse:collapse;color:var(--sub);font-size:12px}
+.stage-verdict th,.stage-verdict td {border-bottom:var(--border);padding:9px 0}
+.stage-verdict th {font-weight:550}
+.stage-verdict th:first-child {text-align:left;padding-right:6px}
+.stage-verdict th:not(:first-child),.stage-verdict td {width:52px;text-align:center}
+.stage-verdict td:last-child {font-weight:700}
+.stage-verdict tbody th {color:var(--ink)}
+.stage-verdict svg {margin-right:1px}
+.stage-miss {color:var(--sub)}

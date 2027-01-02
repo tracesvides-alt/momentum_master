@@ -1,0 +1,24 @@
+{
+  "name": "momentum-master-mobile",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build && node scripts/shell.mjs && node scripts/verify-source.mjs",
+    "test": "node scripts/test-setup.mjs && node --test tests/*.test.mjs",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@fontsource-variable/dm-sans": "6.0.2",
+    "@vercel/blob": "3.0.1",
+    "csv-parse": "7.0.3",
+    "jose": "6.3.1",
+    "lucide-react": "1.98.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "vite": "8.4.6"
+  }
+}
