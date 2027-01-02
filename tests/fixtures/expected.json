@@ -1,0 +1,799 @@
+{
+  "periods": {
+    "1d": {
+      "top": [
+        "XOM",
+        "V",
+        "JNJ",
+        "AMZN",
+        "GOOGL",
+        "BOTZ",
+        "XLP",
+        "CIBR",
+        "AVGO",
+        "JPM"
+      ],
+      "bottom": [
+        "AMD",
+        "SPY",
+        "VYM",
+        "XLU",
+        "GLD",
+        "IBM",
+        "DIS",
+        "BA",
+        "WMT",
+        "CAT"
+      ],
+      "hot": [
+        "BOTZ",
+        "XLP",
+        "CIBR",
+        "COPX",
+        "SMH",
+        "SLV",
+        "CLOU",
+        "IHI",
+        "XOP",
+        "XLV"
+      ],
+      "cold": [
+        "VYM",
+        "XLU",
+        "GLD",
+        "XLV",
+        "XOP",
+        "IHI",
+        "CLOU",
+        "SLV",
+        "SMH",
+        "COPX"
+      ],
+      "portfolios": {
+        "Hunter": {
+          "tickers": [
+            "AVGO",
+            "XOM",
+            "JNJ",
+            "AMZN",
+            "GOOGL"
+          ],
+          "return_1mo": "45.40"
+        },
+        "Fortress": {
+          "tickers": [
+            "JNJ",
+            "AMZN",
+            "GOOGL",
+            "CIBR",
+            "AVGO",
+            "JPM",
+            "LMT",
+            "KO"
+          ],
+          "return_1mo": "32.83"
+        },
+        "Sniper": {
+          "tickers": [
+            "AVGO",
+            "XOM",
+            "JNJ",
+            "AMZN",
+            "GOOGL"
+          ],
+          "return_1mo": "45.40"
+        },
+        "Bento": {
+          "tickers": [
+            "BOTZ",
+            "XOM",
+            "LMT",
+            "XLP"
+          ],
+          "return_1mo": "18.80"
+        }
+      }
+    },
+    "5d": {
+      "top": [
+        "XOM",
+        "V",
+        "JNJ",
+        "AMZN",
+        "GOOGL",
+        "BOTZ",
+        "XLP",
+        "CIBR",
+        "AVGO",
+        "JPM"
+      ],
+      "bottom": [
+        "AMD",
+        "SPY",
+        "VYM",
+        "XLU",
+        "GLD",
+        "IBM",
+        "DIS",
+        "BA",
+        "WMT",
+        "CAT"
+      ],
+      "hot": [
+        "BOTZ",
+        "XLP",
+        "CIBR",
+        "COPX",
+        "SMH",
+        "SLV",
+        "CLOU",
+        "IHI",
+        "XOP",
+        "XLV"
+      ],
+      "cold": [
+        "VYM",
+        "XLU",
+        "GLD",
+        "XLV",
+        "XOP",
+        "IHI",
+        "CLOU",
+        "SLV",
+        "SMH",
+        "COPX"
+      ],
+      "portfolios": {
+        "Hunter": {
+          "tickers": [
+            "AVGO",
+            "XOM",
+            "JNJ",
+            "AMZN",
+            "GOOGL"
+          ],
+          "return_1mo": "45.40"
+        },
+        "Fortress": {
+          "tickers": [
+            "JNJ",
+            "AMZN",
+            "GOOGL",
+            "CIBR",
+            "AVGO",
+            "JPM",
+            "LMT",
+            "KO"
+          ],
+          "return_1mo": "32.83"
+        },
+        "Sniper": {
+          "tickers": [
+            "AVGO",
+            "XOM",
+            "JNJ",
+            "AMZN",
+            "GOOGL"
+          ],
+          "return_1mo": "45.40"
+        },
+        "Bento": {
+          "tickers": [
+            "BOTZ",
+            "XOM",
+            "LMT",
+            "XLP"
+          ],
+          "return_1mo": "18.80"
+        }
+      }
+    },
+    "1mo": {
+      "top": [
+        "AVGO",
+        "XOM",
+        "V",
+        "JNJ",
+        "AMZN",
+        "GOOGL",
+        "BOTZ",
+        "XLP",
+        "CIBR",
+        "JPM"
+      ],
+      "bottom": [
+        "AMD",
+        "SPY",
+        "VYM",
+        "XLU",
+        "GLD",
+        "IBM",
+        "DIS",
+        "BA",
+        "WMT",
+        "CAT"
+      ],
+      "hot": [
+        "BOTZ",
+        "XLP",
+        "CIBR",
+        "COPX",
+        "SMH",
+        "SLV",
+        "CLOU",
+        "IHI",
+        "XOP",
+        "XLV"
+      ],
+      "cold": [
+        "VYM",
+        "XLU",
+        "GLD",
+        "XLV",
+        "XOP",
+        "IHI",
+        "CLOU",
+        "SLV",
+        "SMH",
+        "COPX"
+      ],
+      "portfolios": {
+        "Hunter": {
+          "tickers": [
+            "AVGO",
+            "XOM",
+            "JNJ",
+            "AMZN",
+            "GOOGL"
+          ],
+          "return_1mo": "45.40"
+        },
+        "Fortress": {
+          "tickers": [
+            "JNJ",
+            "AMZN",
+            "GOOGL",
+            "CIBR",
+            "AVGO",
+            "JPM",
+            "LMT",
+            "KO"
+          ],
+          "return_1mo": "32.83"
+        },
+        "Sniper": {
+          "tickers": [
+            "AVGO",
+            "XOM",
+            "JNJ",
+            "AMZN",
+            "GOOGL"
+          ],
+          "return_1mo": "45.40"
+        },
+        "Bento": {
+          "tickers": [
+            "BOTZ",
+            "XOM",
+            "LMT",
+            "XLP"
+          ],
+          "return_1mo": "18.80"
+        }
+      }
+    },
+    "3mo": {
+      "top": [
+        "XOM",
+        "V",
+        "JNJ",
+        "AMZN",
+        "GOOGL",
+        "BOTZ",
+        "XLP",
+        "CIBR",
+        "JPM",
+        "LMT"
+      ],
+      "bottom": [
+        "AMD",
+        "SPY",
+        "VYM",
+        "XLU",
+        "GLD",
+        "IBM",
+        "DIS",
+        "BA",
+        "WMT",
+        "CAT"
+      ],
+      "hot": [
+        "BOTZ",
+        "XLP",
+        "CIBR",
+        "COPX",
+        "SMH",
+        "SLV",
+        "CLOU",
+        "IHI",
+        "XOP",
+        "XLV"
+      ],
+      "cold": [
+        "VYM",
+        "XLU",
+        "GLD",
+        "XLV",
+        "XOP",
+        "IHI",
+        "CLOU",
+        "SLV",
+        "SMH",
+        "COPX"
+      ],
+      "portfolios": {
+        "Hunter": {
+          "tickers": [
+            "XOM",
+            "JNJ",
+            "AMZN",
+            "GOOGL",
+            "BOTZ"
+          ],
+          "return_1mo": "21.20"
+        },
+        "Fortress": {
+          "tickers": [
+            "JNJ",
+            "AMZN",
+            "GOOGL",
+            "CIBR",
+            "JPM",
+            "LMT",
+            "KO",
+            "XLE"
+          ],
+          "return_1mo": "16.60"
+        },
+        "Sniper": {
+          "tickers": [
+            "XOM",
+            "JNJ",
+            "AMZN",
+            "GOOGL",
+            "BOTZ"
+          ],
+          "return_1mo": "21.20"
+        },
+        "Bento": {
+          "tickers": [
+            "BOTZ",
+            "XOM",
+            "LMT",
+            "XLP"
+          ],
+          "return_1mo": "18.80"
+        }
+      }
+    },
+    "6mo": {
+      "top": [
+        "XOM",
+        "V",
+        "JNJ",
+        "AMZN",
+        "GOOGL",
+        "BOTZ",
+        "XLP",
+        "CIBR",
+        "JPM",
+        "LMT"
+      ],
+      "bottom": [
+        "AMD",
+        "SPY",
+        "VYM",
+        "XLU",
+        "GLD",
+        "IBM",
+        "DIS",
+        "BA",
+        "WMT",
+        "CAT"
+      ],
+      "hot": [
+        "BOTZ",
+        "XLP",
+        "CIBR",
+        "COPX",
+        "SMH",
+        "SLV",
+        "CLOU",
+        "IHI",
+        "XOP",
+        "XLV"
+      ],
+      "cold": [
+        "VYM",
+        "XLU",
+        "GLD",
+        "XLV",
+        "XOP",
+        "IHI",
+        "CLOU",
+        "SLV",
+        "SMH",
+        "COPX"
+      ],
+      "portfolios": {
+        "Hunter": {
+          "tickers": [
+            "XOM",
+            "JNJ",
+            "AMZN",
+            "GOOGL",
+            "BOTZ"
+          ],
+          "return_1mo": "21.20"
+        },
+        "Fortress": {
+          "tickers": [
+            "JNJ",
+            "AMZN",
+            "GOOGL",
+            "CIBR",
+            "JPM",
+            "LMT",
+            "KO",
+            "XLE"
+          ],
+          "return_1mo": "16.60"
+        },
+        "Sniper": {
+          "tickers": [
+            "XOM",
+            "JNJ",
+            "AMZN",
+            "GOOGL",
+            "BOTZ"
+          ],
+          "return_1mo": "21.20"
+        },
+        "Bento": {
+          "tickers": [
+            "BOTZ",
+            "XOM",
+            "LMT",
+            "XLP"
+          ],
+          "return_1mo": "18.80"
+        }
+      }
+    },
+    "YTD": {
+      "top": [
+        "KO",
+        "SLV",
+        "TSLA",
+        "INTC",
+        "VYM",
+        "WMT",
+        "GOOGL",
+        "ARKX",
+        "LMT",
+        "SMH"
+      ],
+      "bottom": [
+        "AMD",
+        "BOTZ",
+        "BA",
+        "SPY",
+        "META",
+        "HD",
+        "CLOU",
+        "MSFT",
+        "XOM",
+        "XLP"
+      ],
+      "hot": [
+        "SLV",
+        "VYM",
+        "SMH",
+        "XLU",
+        "COPX",
+        "XLV",
+        "GLD",
+        "XOP",
+        "CIBR",
+        "IHI"
+      ],
+      "cold": [
+        "BOTZ",
+        "CLOU",
+        "XLP",
+        "IHI",
+        "CIBR",
+        "XOP",
+        "GLD",
+        "XLV",
+        "COPX",
+        "XLU"
+      ],
+      "portfolios": {
+        "Hunter": {
+          "tickers": [
+            "AVGO",
+            "XOM",
+            "JNJ",
+            "AMZN",
+            "GOOGL"
+          ],
+          "return_1mo": "45.40"
+        },
+        "Fortress": {
+          "tickers": [
+            "JNJ",
+            "AMZN",
+            "GOOGL",
+            "CIBR",
+            "AVGO",
+            "JPM",
+            "LMT",
+            "KO"
+          ],
+          "return_1mo": "32.83"
+        },
+        "Sniper": {
+          "tickers": [
+            "AVGO",
+            "XOM",
+            "JNJ",
+            "AMZN",
+            "GOOGL"
+          ],
+          "return_1mo": "45.40"
+        },
+        "Bento": {
+          "tickers": [
+            "BOTZ",
+            "XOM",
+            "LMT",
+            "XLP"
+          ],
+          "return_1mo": "18.80"
+        }
+      }
+    },
+    "1y": {
+      "top": [
+        "XOM",
+        "V",
+        "JNJ",
+        "AMZN",
+        "GOOGL",
+        "BOTZ",
+        "XLP",
+        "CIBR",
+        "JPM",
+        "LMT"
+      ],
+      "bottom": [
+        "AMD",
+        "SPY",
+        "VYM",
+        "XLU",
+        "GLD",
+        "IBM",
+        "DIS",
+        "BA",
+        "WMT",
+        "CAT"
+      ],
+      "hot": [
+        "BOTZ",
+        "XLP",
+        "CIBR",
+        "COPX",
+        "SMH",
+        "SLV",
+        "CLOU",
+        "IHI",
+        "XOP",
+        "XLV"
+      ],
+      "cold": [
+        "VYM",
+        "XLU",
+        "GLD",
+        "XLV",
+        "XOP",
+        "IHI",
+        "CLOU",
+        "SLV",
+        "SMH",
+        "COPX"
+      ],
+      "portfolios": {
+        "Hunter": {
+          "tickers": [
+            "XOM",
+            "JNJ",
+            "AMZN",
+            "GOOGL",
+            "BOTZ"
+          ],
+          "return_1mo": "21.20"
+        },
+        "Fortress": {
+          "tickers": [
+            "JNJ",
+            "AMZN",
+            "GOOGL",
+            "CIBR",
+            "JPM",
+            "LMT",
+            "KO",
+            "XLE"
+          ],
+          "return_1mo": "16.60"
+        },
+        "Sniper": {
+          "tickers": [
+            "XOM",
+            "JNJ",
+            "AMZN",
+            "GOOGL",
+            "BOTZ"
+          ],
+          "return_1mo": "21.20"
+        },
+        "Bento": {
+          "tickers": [
+            "BOTZ",
+            "XOM",
+            "LMT",
+            "XLP"
+          ],
+          "return_1mo": "18.80"
+        }
+      }
+    }
+  },
+  "signals": {
+    "Buy_Breakout": [
+      [
+        "TEST84",
+        "BB Break",
+        "77.63"
+      ],
+      [
+        "TEST50",
+        "50日高値圏",
+        "71.07"
+      ],
+      [
+        "TEST47",
+        "50日高値圏",
+        "53.08"
+      ]
+    ],
+    "Buy_Reversal": [
+      [
+        "TEST14",
+        "Early Turn (Hist↑)",
+        "36.77"
+      ],
+      [
+        "TEST23",
+        "Early Turn (Hist↑)",
+        "26.08"
+      ],
+      [
+        "TEST10",
+        "Early Turn (Hist↑)",
+        "11.47"
+      ]
+    ],
+    "Buy_Reentry": [
+      [
+        "TEST177",
+        "Dip Buy (押し目)",
+        "78.37"
+      ],
+      [
+        "TEST79",
+        "Dip Buy (押し目)",
+        "69.79"
+      ],
+      [
+        "TEST125",
+        "Dip Buy (押し目)",
+        "60.86"
+      ]
+    ],
+    "Sell": [
+      [
+        "TEST43",
+        "Profit Take (MACD DC)",
+        "-6.70"
+      ],
+      [
+        "TEST64",
+        "RSI Climax (90)",
+        "50.11"
+      ],
+      [
+        "TEST99",
+        "Profit Take (MACD DC)",
+        "11.66"
+      ]
+    ]
+  },
+  "reversal_candidates": [
+    "TEST14",
+    "TEST23",
+    "TEST10"
+  ],
+  "picks": {
+    "short": [
+      [
+        "JNJ",
+        "69.42",
+        "5日+11.0%の強い勢い / 出来高3.6倍急増",
+        15
+      ],
+      [
+        "GOOGL",
+        "68.55",
+        "5日+10.0%の強い勢い / 出来高4.3倍急増 / 🚀新高値",
+        5
+      ],
+      [
+        "LMT",
+        "62.00",
+        "5日+7.0%の強い勢い / 出来高3.8倍急増 / 🚀新高値",
+        0
+      ]
+    ],
+    "mid": [
+      [
+        "XOM",
+        "78.00",
+        "1ヶ月+24.0% / 📈SMA50上 / 出来高増",
+        15
+      ],
+      [
+        "JNJ",
+        "77.47",
+        "1ヶ月+22.0% / 📈SMA50上 / 出来高増",
+        15
+      ],
+      [
+        "AMZN",
+        "75.70",
+        "1ヶ月+21.0% / ⚡BBスクイーズ(爆発前夜) / 📈SMA50上 / 出来高増",
+        15
+      ]
+    ],
+    "long": [
+      [
+        "LMT",
+        "97.39",
+        "年間+71%🔥 / 機関保有84% / ✨トレンド / 空売4倍(踏上期待)",
+        0
+      ],
+      [
+        "GOOGL",
+        "97.04",
+        "年間+103%🔥 / 機関保有76% / ✨トレンド",
+        5
+      ],
+      [
+        "JPM",
+        "94.78",
+        "年間+76%🔥 / 機関保有49% / ✨トレンド",
+        0
+      ]
+    ]
+  }
+}
