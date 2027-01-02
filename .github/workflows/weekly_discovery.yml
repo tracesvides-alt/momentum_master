@@ -1,4 +1,4 @@
-# Changing this workflow on main also runs the weekly collection once.
+# Recalculate the current week using the published daily universe for exclusion.
 name: Weekly Discovery
 
 on:
