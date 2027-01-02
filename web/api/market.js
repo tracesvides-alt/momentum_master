@@ -11,7 +11,7 @@ export function endpoint(env,read,clock=Date.now,archive=weeklySource) {
       const {generation_id:id,trading_date:date}=market.current
       return {status:200,body:{generation:id,...parseArchive(await archive(id),date)}}
     }
-    return {status:200,body:{...market,expires,syncedFavorites:canSync(env)}}
+    return {status:200,body:{...market,expires,checkerEnabled:env.MM_CHECKER!=='disabled',syncedFavorites:canSync(env)}}
   })
 }
 

@@ -12,3 +12,4 @@
 .check-facts b {font-size:16px}
 .check-facts>div:last-child {grid-column:1/-1}
 @media(max-width:350px){.check-facts{grid-template-columns:1fr}}
+.check-note button {min-height:44px;padding:0 10px;font-weight:650;text-decoration:underline}
