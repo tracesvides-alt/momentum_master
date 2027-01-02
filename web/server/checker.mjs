@@ -59,11 +59,11 @@ function shared(load,clock) {
 }
 
 export function checkerService({market,collection,archive=weeklySource,reference=referenceData,
-  csv=checkerCSV,drivers=driverSource,clock=Date.now}) {
+  csv=checkerCSV,drivers=driverSource,clock=Date.now,lookup,privateQuotes=false}) {
   const fundamentals=shared(async id=>readFundamentals(await csv(id)),clock)
   const metadata=shared(reference,clock)
   const growth=shared(async()=>readDrivers(await drivers()),clock)
-  return async request=>{
+  return async (request,extra=false)=>{
     if(!validRequest(request))return {status:400}
     const {ticker:t,generation:id,context,snapshotDate}=request
     const {current}=await market()
@@ -84,6 +84,12 @@ export function checkerService({market,collection,archive=weeklySource,reference
       row.high52>=row.low52?[row.low52,row.high52]:null
     const base={...request,schema:1,asOf,range,drivers:[],issues:[]}
     if(themes.has(t))return {status:200,body:{...base,etf:true}}
+    const enabled=!!lookup && (context!=='personal' || privateQuotes)
+    if(extra){
+      if(!enabled)return {status:404}
+      const profile=await lookup(t,(context==='personal'?'private:':'public:')+id)
+      return profile?{status:200,body:{...base,profile}}:{status:503}
+    }
     const [refs,values,db]=await Promise.all([metadata(id),daily?fundamentals(id):null,growth(driverVersion)])
     const profile=refs?.companies?.[t]
     const candidate=refs?.earnings?.[t]
@@ -94,7 +100,7 @@ export function checkerService({market,collection,archive=weeklySource,reference
     })).filter(r=>r.theme&&r.impact):[]
     if(!db)base.issues.push('drivers')
     if(!refs?.companies || !refs?.earnings || (daily && !values))base.issues.push('daily')
-    return {status:200,body:{...base,drivers,driverVersion,
+    return {status:200,body:{...base,drivers,driverVersion,canProfile:enabled,
       summary:text(profile?.summary,350)||null,
       earnings:date(candidate)&&candidate>asOf?candidate:null,
       cap:match?metrics.cap:null,forwardPE:match?metrics.forwardPE:null}}

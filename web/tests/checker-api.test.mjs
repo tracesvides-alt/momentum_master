@@ -108,3 +108,24 @@ test('本人の同一OriginのPUTだけで取得。Previewや機能停止時は�
   assert.equal((await send()).statusCode,200)
   assert.equal(calls,1)
 })
+
+test('追加取得も選択週・本人の登録・個人銘柄設定を毎回照合する',async()=>{
+  const calls=[]
+  const lookup=async(t,scope)=>{calls.push([t,scope]);return {summary:'Additional'}}
+  const run=checkerService({...deps,lookup})
+  const personal=checkerRequest('XYZ',id,'personal')
+  assert.equal((await run(weekly)).body.canProfile,true)
+  assert.equal((await run(personal)).body.canProfile,false)
+  assert.equal((await run(personal,true)).status,404)
+  assert.equal((await run({...weekly,ticker:'ABC'},true)).status,404)
+  assert.equal((await run({...daily,ticker:'SMH'})).body.canProfile,undefined)
+  assert.deepEqual(calls,[])
+  assert.equal((await run(weekly,true)).body.profile.summary,'Additional')
+  const other=checkerService({...deps,lookup,privateQuotes:true})
+  assert.equal((await other(personal,true)).status,200)
+  assert.equal((await other({...personal,ticker:'ABC'},true)).status,404)
+  assert.deepEqual(calls,[['XYZ','public:'+id],['XYZ','private:'+id]])
+  const absent=checkerService({...deps,lookup:async()=>null})
+  assert.equal((await absent(weekly,true)).status,503)
+  assert.equal((await absent(daily)).body.forwardPE,21.4)
+})

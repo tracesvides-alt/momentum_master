@@ -1,6 +1,6 @@
 import React,{useEffect,useState} from 'react'
 import {useMarket} from './Access.jsx'
-import {checkerRequest,matchesChecker,sampleCheck} from './checker.mjs'
+import {checkerRequest,matchesChecker,sampleCheck,withProfile} from './checker.mjs'
 import {usd} from './market.mjs'
 import './checker.css'
 
@@ -21,22 +21,31 @@ function Drivers({items}) {
 }
 
 function Report({data,sample,retry}) {
-  const {range,drivers,summary,earnings}=data
+  const {range,drivers,summary,earnings,profile}=data
   const facts=data.etf?[]:[['時価総額',cap(data.cap)],['予想PER',ratio(data.forwardPE)],
     ['次回決算候補',earnings||'未確認']]
+  if(!data.etf && profile){
+    facts.push(['実績PER',ratio(profile.trailingPE)],['PBR',ratio(profile.pbr)],
+      ['配当利回り',Number.isFinite(profile.dividendPct)?profile.dividendPct.toFixed(2)+'%':'—'])
+  }
   facts.push(['52週終値レンジ',range?'$'+usd(range[0])+' – $'+usd(range[1]):'—'])
   return <section className="checker">
     <p className="subnote">{sample?'サンプル・架空の数値　':''}日次基準日　{data.asOf}（米国）</p>
     {data.snapshotDate && <p className="check-note">発掘日 {data.snapshotDate} の判定とは別に、最新の情報を表示します。</p>}
+    {data.loading && <p className="check-note" role="status">追加の企業情報を取得中…</p>}
+    {data.profileError && <div className="check-note" role="status">追加情報の取得に失敗しました。少し待ってから再試行してください。<button onClick={retry}>再試行</button></div>}
     {!!data.issues?.length && <div className="check-note" role="status">一部の情報を取得できませんでした。<button onClick={retry}>再試行</button></div>}
-    {data.etf?<p className="hint">テーマETFのため企業向け指標は対象外です。</p>:<>
+    {data.etf?<p className="hint">ETFのため企業向け指標は対象外です。</p>:<>
     <h3>事業概要</h3>
-    {summary?<p className="check-summary">{summary}</p>:<p className="hint">事業概要を取得できていません。</p>}
-    {!sample && summary && <p className="subnote">日次データ・原文抜粋</p>}
+    {(profile?.sector || profile?.industry) && <p className="check-industry">{[profile.sector,profile.industry].filter(Boolean).join(' ／ ')}</p>}
+    {summary?<p className="check-summary">{summary}</p>:<p className="hint">{data.loading?'読み込み中…':'事業概要を取得できていません。'}</p>}
+    {!sample && summary && <p className="subnote">{data.summaryAdded?'Yahoo Finance':'日次データ'}・原文抜粋</p>}
     {data.issues?.includes('drivers')?<p className="hint">成長材料の取得に失敗しました。</p>:<Drivers items={drivers}/>}
     </>}
     <h3>主要指標</h3>
     <div className="check-facts">{facts.map(([label,value])=><div key={label}><small>{label}</small><b>{value}</b></div>)}</div>
+    {!sample && profile && !data.etf && <p className="subnote">Yahoo Finance　{new Date(profile.retrievedAt).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo',dateStyle:'short',timeStyle:'short'})} JST 取得<br/>
+      {['実績PER','PBR','配当利回り',...data.added].join('・')}は追加取得分です。</p>}
     <p className="subnote">「—」は値を確認できない項目です。決算日は変更される場合があります。</p>
   </section>
 }
@@ -48,16 +57,32 @@ function Connected({request,date}) {
   useEffect(()=>{
     const controller=new AbortController()
     const input=checkerRequest(ticker,generation,context,snapshotDate)
+    async function read(extra=false) {
+      const headers={'Content-Type':'application/json'}
+      if(extra)headers['X-MM-View']='profile'
+      const result=await fetch('/api/checker',{method:'PUT',mode:'same-origin',credentials:'same-origin',
+        cache:'no-store',redirect:'error',headers,signal:AbortSignal.any([controller.signal,AbortSignal.timeout(22000)]),
+        body:JSON.stringify(input)})
+      if(!result.ok)throw result.status
+      const data=await result.json()
+      if(!matchesChecker(data,input,date))throw 409
+      return data
+    }
     async function load(){
+      let base
       try{
-        const result=await fetch('/api/checker',{method:'PUT',mode:'same-origin',credentials:'same-origin',
-          cache:'no-store',redirect:'error',headers:{'Content-Type':'application/json'},
-          signal:AbortSignal.any([controller.signal,AbortSignal.timeout(22000)]),body:JSON.stringify(input)})
-        const data=result.ok?await result.json():null
+        base=await read()
         if(controller.signal.aborted)return
-        if(!result.ok)return set({error:result.status})
-        set(matchesChecker(data,input,date)?{data}:{error:409})
-      }catch{if(!controller.signal.aborted)set({error:503})}
+        set({data:{...base,loading:base.canProfile}})
+        if(!base.canProfile)return
+        const {profile}=await read(true)
+        if(!profile)throw 503
+        if(!controller.signal.aborted)set({data:withProfile(base,profile)})
+      }catch(error){
+        if(controller.signal.aborted)return
+        if(base && ![401,403,404,409].includes(error))set({data:{...base,profileError:true}})
+        else set({error:typeof error==='number'?error:503})
+      }
     }
     load()
     return ()=>controller.abort()
