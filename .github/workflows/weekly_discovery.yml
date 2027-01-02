@@ -1,4 +1,4 @@
-# Changing this workflow on main also runs the weekly collection once.
+# Recalculate the current week using the published daily universe for exclusion.
 name: Weekly Discovery
 
 on:
@@ -37,7 +37,7 @@ jobs:
               raise SystemExit("Weekly collection is available from Friday close through Sunday ET.")
           PY
       - name: Calculate weekly discovery
-        run: python -u update_data.py
+        run: python -u weekly_discovery.py
       - name: Publish weekly archive only
         run: |
           set -euo pipefail
