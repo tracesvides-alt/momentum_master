@@ -1,4 +1,4 @@
-# Recalculate the current week using the published daily universe for exclusion.
+# Fetch weekly price histories directly and report coverage before publication.
 name: Weekly Discovery
 
 on:
@@ -74,3 +74,4 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -m "Publish weekly discovery archive"
           git push origin HEAD:main
+
