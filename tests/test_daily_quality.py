@@ -9,6 +9,7 @@ import contextlib
 import io
 
 import pandas as pd
+import numpy as np
 
 from migration import quality as q
 
@@ -119,6 +120,20 @@ class QualityTests(unittest.TestCase):
                                signal_diagnostics={"eligible": 636, "failed": 64})
         self.assertEqual(q.validate_context(metrics, history, indices, sessions, result, NOW,
                                             signal_diagnostics={"eligible": 636, "failed": 63}), "2026-12-31")
+
+    def test_real_signal_calculation_reports_success(self):
+        import market_logic
+        n = 260
+        close = 100 + np.arange(n) * .03 + 2 * np.sin(np.arange(n) * .19)
+        bars = pd.DataFrame({"Open": close - .2, "High": close + 1, "Low": close - 1,
+                             "Close": close, "Volume": 1000000 + np.arange(n) * 100},
+                            index=pd.bdate_range(end="2026-12-31", periods=n))
+        diagnostics = {}
+        signals = market_logic.get_todays_signals({"TEST": bars}, diagnostics=diagnostics)
+        self.assertEqual(diagnostics, {"eligible": 1, "failed": 0})
+        items = [item for group in signals.values() for item in group]
+        self.assertTrue(items)
+        self.assertAlmostEqual(items[0]["DailyPct"], (close[-1] - close[-2]) / close[-2] * 100)
 
     def test_previous_count_never_treats_corruption_as_empty(self):
         with tempfile.TemporaryDirectory() as folder:
