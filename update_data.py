@@ -354,12 +354,25 @@ def main():
         except Exception as e:
             print(f"Trending Fetch Failed: {e}")
 
-        # Mobile-only expansion. Keep legacy files, notification inputs and personal data separate.
+        # Weekly picks only affect the order of mobile reserve candidates.
+        mobile = None
+        priority = []
+        try:
+            from weekly_discovery import daily_priority
+            priority = daily_priority(pd.Timestamp(index_sessions["^GSPC"][-1]).date(), df_metrics.Ticker)
+        except Exception as exc:
+            print(f"::warning::Weekly priority unavailable ({type(exc).__name__}).")
         try:
             from mobile_universe import export_mobile
-            export_mobile(df_metrics, history_dict, index_sessions, csv_path)
+            mobile = export_mobile(df_metrics, history_dict, index_sessions, csv_path, priority=priority)
         except Exception as exc:
             print(f"::warning::Mobile universe skipped ({type(exc).__name__}). Legacy data retained.")
+
+        try:
+            from weekly_discovery import run as discover
+            discover(history_dict, index_sessions, metadata, mobile)
+        except Exception as exc:
+            print(f"::warning::Weekly discovery skipped ({type(exc).__name__}). Previous week retained.")
 
         # 更新時刻を記録
         txt_path = "data/last_updated.txt"
