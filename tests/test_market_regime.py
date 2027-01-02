@@ -38,6 +38,33 @@ class MarketRegimeTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             regime.build(history, sessions, vix, "bad")
 
+    def test_optional_spy_is_isolated_and_session_checked(self):
+        history, sessions, vix = fixture()
+        with TemporaryDirectory() as directory:
+            csv = Path(directory) / "metrics.csv"
+            target = Path(directory) / "regime.json"
+            csv.write_text("Ticker,Price\nABC,100\n", encoding="utf-8")
+            calls = []
+            def run(shared, spy):
+                def fetch():
+                    calls.append(1)
+                    if spy is None:
+                        raise TimeoutError()
+                    return spy
+                return regime.export_safely(shared, sessions, csv, target, lambda: vix, fetch)
+
+            self.assertTrue(run(history, None))
+            self.assertFalse(calls)
+            shared = {}
+            self.assertTrue(run(shared, history["SPY"]))
+            self.assertEqual(len(calls), 1)
+            self.assertEqual(shared, {})
+            self.assertEqual(json.loads(target.read_text())["status"], "ready")
+            for bad in (history["SPY"].iloc[:-1], history["SPY"].tail(199), None):
+                self.assertFalse(run(shared, bad))
+                self.assertEqual(json.loads(target.read_text())["reason"], "spy_unavailable")
+                self.assertEqual(shared, {})
+
     def test_export_binds_to_csv_and_records_fetch_failure(self):
         history, sessions, vix = fixture()
         with TemporaryDirectory() as directory:
